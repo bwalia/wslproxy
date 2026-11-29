@@ -32,6 +32,8 @@
         "prod"
     ],
     "servers": [
-        "host:restocked.fictionally.org"
+        "host:restocked.fictionally.org",
+        "host:int.source-supplies.fictionally.org",
+        "host:int-shop.source-supplies.fictionally.org"
     ]
 }
