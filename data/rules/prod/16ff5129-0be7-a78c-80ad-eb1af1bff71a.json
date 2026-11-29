@@ -15,22 +15,19 @@
             "strip_path": false
         },
         "rules": {
-            "jwt_token_validation": "header_jwt_token_validation",
-            "jwt_token_validation_key": "bTdROXZYMnBMOHpSNG5UNmNIMWFLNXNXMGRGM3VKOUI",
-            "jwt_token_validation_value": "x-api-key",
             "path": "/",
             "path_key": "starts_with"
         }
     },
-    "name": "hh-nodeport-31434-11434",
+    "name": "hh-rustllm-31434-11434",
     "priority": 1,
     "profile_id": "prod",
     "rules_tags": {
-        "auth": "inline-jwt-hmac"
+        "auth": "none-passthrough-rustllm-bearer"
     },
     "servers": [
         "host:ollama.diytaxreturn.co.uk",
         "host:ollama.workstation.co.uk"
     ],
-    "version": 1
+    "version": 2
 }
