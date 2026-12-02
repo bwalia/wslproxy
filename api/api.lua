@@ -5001,6 +5001,10 @@ local function handle_get_request(args, path)
 
                 -- Parse key to extract host and URL
                 local host, url = key:match("^([^:]+):(.+)$")
+                if url then
+                    -- Drop the encoding variant suffix (cache_handler "#ae=...").
+                    url = url:gsub("#ae=[%w,]+$", "")
+                end
                 if host and url then
                     -- Count by host
                     entries_by_host[host] = (entries_by_host[host] or 0) + 1
