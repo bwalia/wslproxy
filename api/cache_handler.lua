@@ -131,6 +131,96 @@ local function get_cache_keys_dict()
     return dict
 end
 
+-- ============================================================
+-- Content-Encoding variants
+-- ============================================================
+-- The cache is shared by every client of a host, but an origin compresses a
+-- body only for a client that asked (Accept-Encoding). Without care, a gzip
+-- body cached for a browser was later served, still gzip, to a client that
+-- never asked for it (a crawler, curl, a feed reader), with no
+-- `Vary: Accept-Encoding` to tell downstream caches. So: the cache key carries
+-- the codings the client accepts, a cached body is never sent in a coding the
+-- client didn't accept, and responses carry `Vary: Accept-Encoding`.
+
+-- Codings an origin may use; anything else in Accept-Encoding is ignored.
+local KNOWN_CODINGS = { "br", "deflate", "gzip", "zstd" }
+
+--- The set of content codings an Accept-Encoding header allows (q=0 refuses one;
+-- `*` allows every known coding the header doesn't name).
+function _M.accepted_codings(accept_encoding)
+    local set = {}
+    if type(accept_encoding) == "table" then
+        accept_encoding = table.concat(accept_encoding, ",")
+    end
+    if type(accept_encoding) ~= "string" or accept_encoding == "" then
+        return set
+    end
+    local named, star = {}, nil
+    for part in accept_encoding:lower():gmatch("[^,]+") do
+        local coding, params = part:match("^%s*([%w%-%*]+)%s*(.*)$")
+        if coding then
+            local q = tonumber(params:match(";%s*q%s*=%s*([%d%.]+)") or "")
+            local allowed = (q == nil) or (q > 0)
+            if coding == "*" then
+                star = allowed
+            else
+                named[coding] = allowed
+            end
+        end
+    end
+    for coding, allowed in pairs(named) do
+        if allowed then set[coding] = true end
+    end
+    if star then
+        for _, coding in ipairs(KNOWN_CODINGS) do
+            if named[coding] == nil then set[coding] = true end
+        end
+    end
+    return set
+end
+
+--- The cache variant for a request: "identity" when the client accepts none of
+-- the known codings, else the accepted ones in a fixed order ("br,gzip,zstd").
+function _M.encoding_variant(accept_encoding)
+    local set = _M.accepted_codings(accept_encoding)
+    local list = {}
+    for _, coding in ipairs(KNOWN_CODINGS) do
+        if set[coding] then list[#list + 1] = coding end
+    end
+    if #list == 0 then return "identity" end
+    return table.concat(list, ",")
+end
+
+--- True when a body with this Content-Encoding may be sent to a client whose
+-- Accept-Encoding is `accept_encoding`.
+function _M.encoding_acceptable(content_encoding, accept_encoding)
+    if type(content_encoding) == "table" then
+        content_encoding = content_encoding[#content_encoding]
+    end
+    if type(content_encoding) ~= "string" then return true end
+    local ce = content_encoding:lower():match("^%s*(.-)%s*$")
+    if ce == "" or ce == "identity" then return true end
+    return _M.accepted_codings(accept_encoding)[ce] == true
+end
+
+--- A Vary value that includes Accept-Encoding (added once; `*` is left alone).
+function _M.vary_with_accept_encoding(vary)
+    if type(vary) == "table" then vary = table.concat(vary, ", ") end
+    if type(vary) ~= "string" or vary:match("^%s*$") then return "Accept-Encoding" end
+    if vary:find("*", 1, true) or vary:lower():find("accept-encoding", 1, true) then
+        return vary
+    end
+    return vary .. ", Accept-Encoding"
+end
+
+--- The suffix that keeps each encoding variant of a URL apart in the cache.
+-- Identity keeps the plain key, so cache stats and clears see the same keys.
+function _M.variant_key_suffix(accept_encoding)
+    local variant = _M.encoding_variant(accept_encoding)
+    if variant == "identity" then return "" end
+    return "#ae=" .. variant
+end
+
 -- Generate cache key from request
 local function generate_cache_key(server_name)
     local uri = ngx.var.uri or ""
@@ -147,8 +237,9 @@ local function generate_cache_key(server_name)
     if args and args ~= "" then
         key = key .. "?" .. args
     end
-    
-    return key
+
+    -- One cache entry per encoding variant (see "Content-Encoding variants").
+    return key .. _M.variant_key_suffix(ngx.var.http_accept_encoding)
 end
 
 -- Check if request should bypass cache
@@ -360,6 +451,20 @@ function _M.check_cache(server_name, config)
         return false
     end
     
+    -- Never send a body in a coding this client didn't ask for (an entry
+    -- stored before keys carried the encoding variant, or an origin that
+    -- compressed regardless). Fetch it again instead; the fresh response
+    -- replaces this entry.
+    local cached_ce = cached.headers and cached.headers["content-encoding"]
+    if not _M.encoding_acceptable(cached_ce, ngx.var.http_accept_encoding) then
+        ngx.ctx.cache_miss = true
+        ngx.ctx.cache_status = "MISS"
+        ngx.ctx.cache_status_detail = "cached copy is " .. tostring(cached_ce)
+            .. ", which this client did not accept"
+        record_cache_miss(server_name, ext)
+        return false
+    end
+
     -- Serve from cache!
     ngx.ctx.cache_hit = true
     ngx.ctx.cache_status = "HIT"
@@ -394,6 +499,9 @@ function _M.check_cache(server_name, config)
         ngx.ctx.gateway.executableRule = ngx.ctx.gateway.executableRule or {}
         ngx.ctx.gateway.executableRule.name = cached.rule_name
     end
+
+    -- The body depends on Accept-Encoding: say so to downstream caches.
+    ngx.header["Vary"] = _M.vary_with_accept_encoding(cached.headers and cached.headers["vary"])
 
     ngx.status = cached.status or 200
     ngx.print(cached.body or "")
@@ -524,12 +632,16 @@ function _M.process_response_headers()
         end
     end
     
+    -- This response is cached per encoding variant, so it varies on
+    -- Accept-Encoding whatever the origin said.
+    ngx.header["Vary"] = _M.vary_with_accept_encoding(ngx.header["Vary"])
+
     -- Store headers for caching
     ngx.ctx.cache_headers = {}
     local headers_to_cache = {
         "Content-Type", "Content-Length", "Last-Modified",
         "ETag", "Cache-Control", "Expires", "Content-Encoding",
-        "Location"
+        "Location", "Vary"
     }
     
     for _, header_name in ipairs(headers_to_cache) do

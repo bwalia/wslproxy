@@ -1056,6 +1056,15 @@ server {
         limit_req zone=req_zone burst=90 nodelay;
         limit_req zone=req_zone_wl burst=200 nodelay;
 
+        # Upstream response headers up to 16k. At nginx's 4k default, a page whose
+        # headers pass 4 KB (a Next.js site sends a long `Link` preload header) fails
+        # with 502 "upstream sent too big header" although the origin answered 200.
+        # proxy_buffers / busy_buffers only matter where buffering is on, but nginx
+        # requires them to stay consistent with proxy_buffer_size.
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
+
         access_log /var/log/nginx/access.log main;
         error_log  /var/log/nginx/error.log info;   # 'info' so api_gw audit lines are not filtered
         access_log on;
@@ -1268,6 +1277,15 @@ server {
 
         limit_req zone=req_zone burst=90 nodelay;
         limit_req zone=req_zone_wl burst=200 nodelay;
+
+        # Upstream response headers up to 16k. At nginx's 4k default, a page whose
+        # headers pass 4 KB (a Next.js site sends a long `Link` preload header) fails
+        # with 502 "upstream sent too big header" although the origin answered 200.
+        # proxy_buffers / busy_buffers only matter where buffering is on, but nginx
+        # requires them to stay consistent with proxy_buffer_size.
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
 
         # resolver 127.0.0.1 local=on;
         include /tmp/resolver.conf;         #   For kubernetes use 10.43.0.10 and nginx ingress controller

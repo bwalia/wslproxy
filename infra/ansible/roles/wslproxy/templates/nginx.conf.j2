@@ -937,6 +937,14 @@ server {
         # Allow any size file to be uploaded (needed for Docker registry, large file uploads, etc.)
         client_max_body_size 0;
         proxy_buffering off;
+        # Upstream response headers up to 16k. At nginx's 4k default, a page whose
+        # headers pass 4 KB (a Next.js site sends a long `Link` preload header) fails
+        # with 502 "upstream sent too big header" although the origin answered 200.
+        # proxy_buffers / busy_buffers only matter where buffering is on, but nginx
+        # requires them to stay consistent with proxy_buffer_size.
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
         proxy_request_buffering off;
 
         # resolver 127.0.0.1 local=on;
@@ -1276,6 +1284,14 @@ server {
           client_max_body_size 0;
           # Disable buffering
           proxy_buffering off;
+          # Upstream response headers up to 16k. At nginx's 4k default, a page whose
+          # headers pass 4 KB (a Next.js site sends a long `Link` preload header) fails
+          # with 502 "upstream sent too big header" although the origin answered 200.
+          # proxy_buffers / busy_buffers only matter where buffering is on, but nginx
+          # requires them to stay consistent with proxy_buffer_size.
+          proxy_buffer_size 16k;
+          proxy_buffers 8 16k;
+          proxy_busy_buffers_size 32k;
           proxy_request_buffering off;
 
           location / {
