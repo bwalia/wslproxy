@@ -117,6 +117,15 @@ sudo cp -p /var/lib/wslproxy-cert-sync/replaced/<domain>%3Alatest.<stamp> \
 `infra/edge-sync/test-cert-sync.sh` tests every rule above with a throwaway CA
 (OpenSSL 3; on macOS `OPENSSL=/opt/homebrew/opt/openssl@3/bin/openssl`).
 
+## Host list for edge-cert-check (cloud001)
+
+`wslproxy-edge-hosts` is the forced command of cloud001's `edge-cert-check`
+key on lon1 (`from="72.62.211.28",command="/usr/local/sbin/wslproxy-edge-hosts",restrict`).
+It prints the hosts lon1 holds a certificate for, one per line, and nothing
+else. edge-cert-check (diy-tax-return-infra, `ansible/edge-cert-check.yml`)
+handshakes with each on lon1 and lon2 and alerts on expiring or invalid
+certificates.
+
 ## Delivery-pipeline deploys overwrite edge data
 
 Every `deploy-wslproxy-delivery-pipeline.yml` deploy, in **any** mode except
