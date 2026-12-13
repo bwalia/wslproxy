@@ -93,7 +93,7 @@ grep -q "$(sed -n 2p "$t/ca/older_here.crt")" "$t/store/older.test%3Alatest" || 
 grep -q "$(sed -n 2p "$t/ca/newer.crt")" "$t/store/newer.test%3Alatest" || fail "newer.test not replaced"
 compgen -G "$t/state/replaced/newer.test%3Alatest.*" >/dev/null || fail "no backup of the replaced record"
 [ ! -e "$t/evil.test%3Alatest" ] && [ ! -e "$t/store/UPPER.test%3Alatest" ] || fail "wrote an unexpected entry"
-[ "$(stat -f %Lp "$t/store/good.test%3Alatest" 2>/dev/null || stat -c %a "$t/store/good.test%3Alatest")" = 660 ] \
+[ "$(python3 -c 'import os,sys;print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$t/store/good.test%3Alatest")" = 0o660 ] \
   || fail "mode is not 0660"
 [ -s "$t/state/last-success" ] || fail "no last-success"
 
