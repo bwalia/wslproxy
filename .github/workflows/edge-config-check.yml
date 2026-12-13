@@ -29,6 +29,8 @@ on:
       - "test/edge_reload/**"
       - "test/memory/**"
       - "test/rules/test_ip_cidr.lua"
+      - "test/rules/test_auto_ssl_renewal_schedule.lua"
+      - "api/resty/**"
       - ".github/workflows/edge-config-check.yml"
   push:
     branches: [main]
@@ -76,6 +78,7 @@ jobs:
         run: |
           set -e
           for t in test/memory/test_*.lua test/rules/test_ip_cidr.lua \
-                   test/rules/test_rule_matcher_cidr.lua; do
+                   test/rules/test_rule_matcher_cidr.lua \
+                   test/rules/test_auto_ssl_renewal_schedule.lua; do
             echo "== $t"; luajit "$t"
           done
