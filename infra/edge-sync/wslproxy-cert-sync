@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""wslproxy-cert-sync: copy lon1's issued certificates to this mirror edge.
+
+Runs on the MIRROR edge (pop0) from wslproxy-cert-sync.timer. Let's Encrypt
+only ever reaches lon1 (every host is a CNAME to edge.pop0.uk, which points
+at lon1 unless lon1 is down), so lon1 is the edge that renews. This copies
+its certificates into auto-ssl's file store here, so a failover serves the
+same, current certificates.
+
+It pulls with the edge-sync key (`ssh <lon1> certs`; the key can only run
+wslproxy-edge-export, which answers `certs` with a tar.gz of
+ssl-certs/storage/file/<domain>%3Alatest records and nothing else).
+
+A certificate is written here only if ALL of these hold:
+  * its name is <domain>%3Alatest, a plain lower-case domain, and the record
+    is a regular file under 64 KiB
+  * it is JSON with fullchain_pem and privkey_pem
+  * the leaf certificate is valid now and for at least MIN_DAYS_LEFT more days
+  * its subjectAltName covers the domain in the name
+  * the private key belongs to that certificate
+  * the chain verifies against this host's CA store
+  * it expires LATER than the certificate here (or there is none here)
+
+Nothing is ever deleted. A replaced record is kept in BACKUP_DIR for
+BACKUP_DAYS days. The archive is read in memory and never unpacked to disk;
+private keys only touch disk in a 0700 temporary directory while openssl
+checks them, and in the store itself (0660 www-data:root, like auto-ssl's own
+files). No reload: auto-ssl reads the store when its in-memory copy (up to an
+hour) runs out.
+
+  wslproxy-cert-sync              apply
+  wslproxy-cert-sync --dry-run    report what would change, write nothing
+  ... --archive FILE|-            read the archive from FILE or stdin instead of
+                                  over ssh (recovery, or a dry run before lon1
+                                  has the `certs` export)
+"""
+import fcntl
+import grp
+import io
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from datetime import datetime, timezone
+
+SRC = os.environ.get("EDGE_SYNC_SRC", "root@195.20.255.201")
+KEY = os.environ.get("EDGE_SYNC_KEY", "/root/.ssh/edge-sync_ed25519")
+KNOWN_HOSTS = os.environ.get("EDGE_SYNC_KNOWN_HOSTS", "/root/.ssh/known_hosts_edge-sync")
+STORE = os.environ.get("CERT_SYNC_STORE", "/opt/nginx/data/ssl-certs/storage/file")
+STATE_DIR = os.environ.get("CERT_SYNC_STATE_DIR", "/var/lib/wslproxy-cert-sync")
+BACKUP_DIR = os.path.join(STATE_DIR, "replaced")
+BACKUP_DAYS = 30
+MIN_DAYS_LEFT = int(os.environ.get("CERT_SYNC_MIN_DAYS_LEFT", "7"))
+MAX_RECORD = 64 * 1024
+MAX_ARCHIVE = 64 * 1024 * 1024
+NAME_RE = re.compile(r"^([a-z0-9][a-z0-9.-]*)%3Alatest$")
+PEM_RE = re.compile(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----\n?", re.S)
+
+DRY = "--dry-run" in sys.argv[1:]
+ARCHIVE = sys.argv[sys.argv.index("--archive") + 1] if "--archive" in sys.argv[1:-1] else None
+
+
+def openssl(args, data=None):
+    r = subprocess.run(["openssl", *args], input=data, capture_output=True, timeout=30)
+    if r.returncode != 0:
+        lines = (r.stderr or r.stdout).decode(errors="replace").strip().splitlines()
+        raise ValueError(lines[-1] if lines else "openssl failed")
+    return r.stdout.decode()
+
+
+def not_after(pem):
+    """Epoch of the leaf certificate's notAfter, or None if it does not parse."""
+    try:
+        out = openssl(["x509", "-noout", "-enddate", "-dateopt", "iso_8601"], pem.encode())
+    except Exception:
+        return None
+    s = out.strip().split("=", 1)[1]
+    return int(datetime.strptime(s, "%Y-%m-%d %H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp())
+
+
+def check(domain, rec, tmp):
+    """Return the leaf's notAfter epoch, or raise ValueError saying what is wrong."""
+    try:
+        d = json.loads(rec)
+    except Exception:
+        raise ValueError("not JSON")
+    chain, key = d.get("fullchain_pem"), d.get("privkey_pem")
+    if not isinstance(chain, str) or not isinstance(key, str):
+        raise ValueError("no fullchain_pem/privkey_pem")
+    certs = PEM_RE.findall(chain)
+    if not certs:
+        raise ValueError("no certificate in fullchain_pem")
+    leaf = certs[0]
+
+    now = time.time()
+    end = not_after(leaf)
+    if end is None:
+        raise ValueError("leaf does not parse")
+    if end < now + MIN_DAYS_LEFT * 86400:
+        raise ValueError(f"expires {time.strftime('%Y-%m-%d', time.gmtime(end))}, under {MIN_DAYS_LEFT} days left")
+    try:
+        openssl(["x509", "-noout", "-checkend", "0"], leaf.encode())
+    except ValueError:
+        raise ValueError("leaf not valid now")
+
+    san = openssl(["x509", "-noout", "-ext", "subjectAltName"], leaf.encode())
+    names = {n.strip().lower() for n in re.findall(r"DNS:([^,\s]+)", san)}
+    wildcard = "*." + domain.split(".", 1)[1] if "." in domain else None
+    if domain not in names and wildcard not in names:
+        raise ValueError("subjectAltName does not cover the domain")
+
+    cert_pub = openssl(["x509", "-noout", "-pubkey"], leaf.encode())
+    key_pub = openssl(["pkey", "-pubout"], key.encode())
+    if cert_pub.strip() != key_pub.strip():
+        raise ValueError("private key does not match certificate")
+
+    leaf_f, inter_f = os.path.join(tmp, "leaf.pem"), os.path.join(tmp, "inter.pem")
+    with open(leaf_f, "w") as f:
+        f.write(leaf)
+    with open(inter_f, "w") as f:
+        f.write("".join(certs[1:]))
+    args = ["verify", "-purpose", "sslserver"]
+    if len(certs) > 1:
+        args += ["-untrusted", inter_f]
+    try:
+        openssl(args + [leaf_f])
+    except ValueError as e:
+        raise ValueError(f"chain does not verify: {str(e).replace(leaf_f, 'leaf')}")
+    return end
+
+
+def local_not_after(path):
+    try:
+        with open(path) as f:
+            chain = json.load(f).get("fullchain_pem") or ""
+    except FileNotFoundError:
+        return 0
+    except Exception:
+        return 0  # unreadable here: a valid copy from lon1 is better
+    certs = PEM_RE.findall(chain)
+    return (not_after(certs[0]) or 0) if certs else 0
+
+
+def fetch():
+    r = subprocess.run(
+        ["ssh", "-T", "-i", KEY, "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+         "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
+         "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
+         SRC, "certs"],
+        capture_output=True, timeout=240)
+    if r.returncode != 0:
+        sys.exit(f"refusing: ssh failed: {r.stderr.decode(errors='replace').strip()}")
+    if len(r.stdout) > MAX_ARCHIVE:
+        sys.exit("refusing: archive too large")
+    return r.stdout
+
+
+def write(path, data, uid, gid):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".cert-sync-")
+    try:
+        os.fchmod(fd, 0o660)
+        os.fchown(fd, uid, gid)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def prune_backups():
+    cutoff = time.time() - BACKUP_DAYS * 86400
+    for n in os.listdir(BACKUP_DIR):
+        p = os.path.join(BACKUP_DIR, n)
+        if os.path.getmtime(p) < cutoff:
+            os.unlink(p)
+
+
+def main():
+    lock = open(os.environ.get("CERT_SYNC_LOCK", "/run/wslproxy-cert-sync.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another cert sync is running; skipping")
+        return
+    if not os.path.isdir(STORE):
+        sys.exit(f"refusing: no store at {STORE}")
+    uid = pwd.getpwnam(os.environ.get("CERT_SYNC_OWNER", "www-data")).pw_uid
+    gid = grp.getgrnam(os.environ.get("CERT_SYNC_GROUP", "root")).gr_gid
+    os.makedirs(BACKUP_DIR, mode=0o700, exist_ok=True)
+
+    if ARCHIVE:
+        src = sys.stdin.buffer if ARCHIVE == "-" else open(ARCHIVE, "rb")
+        archive = src.read(MAX_ARCHIVE + 1)
+        if len(archive) > MAX_ARCHIVE:
+            sys.exit("refusing: archive too large")
+    else:
+        archive = fetch()
+    applied, newer_here, rejected, seen = [], 0, [], 0
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        os.chmod(tmp, 0o700)
+        for m in tar:
+            name = os.path.basename(m.name)
+            match = NAME_RE.match(name)
+            if m.name not in (name, "./" + name) or not match or not m.isfile() or m.size > MAX_RECORD:
+                rejected.append((m.name, "unexpected entry"))
+                continue
+            seen += 1
+            domain = match.group(1)
+            rec = tar.extractfile(m).read()
+            try:
+                end = check(domain, rec, tmp)
+            except ValueError as e:
+                rejected.append((domain, str(e)))
+                continue
+            path = os.path.join(STORE, name)
+            here = local_not_after(path)
+            if end <= here:
+                newer_here += 1
+                continue
+            day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t)) if t else "none"
+            applied.append(f"{domain}: {day(here)} -> {day(end)}")
+            if DRY:
+                continue
+            if os.path.exists(path):
+                shutil.copy2(path, os.path.join(BACKUP_DIR, f"{name}.{stamp}"))
+                os.chmod(os.path.join(BACKUP_DIR, f"{name}.{stamp}"), 0o600)
+            write(path, rec, uid, gid)
+
+    if seen == 0:
+        sys.exit("refusing: lon1 sent no certificates")
+    verb = "would update" if DRY else "updated"
+    print(f"{seen} from lon1: {verb} {len(applied)}, {newer_here} same or newer here, {len(rejected)} rejected")
+    for line in applied:
+        print(f"  {verb}: {line}")
+    for what, why in rejected:
+        print(f"  rejected {what}: {why}")
+    if not DRY:
+        prune_backups()
+        with open(os.path.join(STATE_DIR, "last-success"), "w") as f:
+            f.write(time.strftime("%Y-%m-%dT%H:%M:%SZ\n", time.gmtime()))
+
+
+if __name__ == "__main__":
+    main()
