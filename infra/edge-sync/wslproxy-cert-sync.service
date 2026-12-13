@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy lon1's issued TLS certificates to this edge (newer and valid only)
+Documentation=file:///usr/local/share/doc/wslproxy-edge-sync/README.md
+Wants=network-online.target
+After=network-online.target openresty.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wslproxy-cert-sync
+TimeoutStartSec=900
+Nice=10

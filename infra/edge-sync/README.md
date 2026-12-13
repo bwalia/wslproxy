@@ -30,6 +30,7 @@ a directory it doesn't know, and would stop syncing altogether.
 | pop0 | `/root/.ssh/known_hosts_edge-sync` | lon1's ed25519 host key, pinned (`SHA256:tSQL4VBfhq1k37lpqgJ5c00wuN8G6PH5cjla3hOh8cY`) |
 | pop0 | `/usr/local/sbin/wslproxy-edge-sync` | Pull, validate, mirror, reload |
 | pop0 | `wslproxy-edge-sync.{service,timer}` | Every 5 min (`OnCalendar=*:0/5`, 30s jitter, `Persistent`) |
+| pop0 | `/usr/local/sbin/wslproxy-cert-sync` + `.{service,timer}` | Hourly: copy lon1's newer, valid certificates (see below) |
 
 A run applies **nothing** if any of these is true:
 - any file fails to parse as JSON, or has an unexpected path
@@ -69,6 +70,53 @@ cd /opt/nginx/data && find servers rules waf_policies -mindepth 2 -maxdepth 2 \
   -type f -name '*.json' -print0 | sort -z | xargs -0 sha256sum | sha256sum
 ```
 
+## Certificates: lon1 → pop0
+
+Let's Encrypt only ever reaches lon1: every host is a CNAME to `edge.pop0.uk`,
+which points at lon1 unless lon1 is down. So lon1 is the edge that renews, and
+pop0 could not renew on its own (its HTTP-01 challenges land on lon1; the
+`acme_peers` forward helps only while pop0 is still asked). Before this, pop0
+served whatever it had issued for itself, and on 2026-12-13 it had no
+certificate for 67 hosts and an expired one for the bare `workstation.co.uk`.
+
+`wslproxy-cert-sync` (pop0, `wslproxy-cert-sync.timer`, hourly with up to 5 min
+jitter) copies lon1's issued certificates into pop0's auto-ssl store. It pulls
+with the same edge-sync key: `ssh <lon1> certs` makes `wslproxy-edge-export`
+send a tar.gz of `ssl-certs/storage/file/<domain>%3Alatest` (chain and private
+key) instead of the config export; nothing else in that directory (ACME
+challenges, locks, account keys) is sent.
+
+A certificate is written on pop0 only if **all** of these hold, else it is
+listed as rejected and pop0 keeps what it has:
+- its name is `<domain>%3Alatest` with a plain lower-case domain, and it is a
+  regular file under 64 KiB (no paths, links or other entries)
+- it is JSON with `fullchain_pem` and `privkey_pem`
+- the leaf is valid now and for at least `CERT_SYNC_MIN_DAYS_LEFT` (7) more days
+- its subjectAltName covers the domain (or a matching wildcard)
+- the private key belongs to the certificate
+- the chain verifies against pop0's CA store for TLS server use
+- it expires **later** than pop0's own copy (or pop0 has none)
+
+Nothing is ever deleted. A replaced record goes to
+`/var/lib/wslproxy-cert-sync/replaced/` (0600, kept 30 days). The archive is
+read in memory, never unpacked; private keys touch disk only in a 0700
+temporary directory while openssl checks them. Records are written atomically,
+`0660 www-data:root`. No reload: auto-ssl keeps a certificate in shared memory
+for up to an hour, then reads the store.
+
+```sh
+# on pop0
+sudo wslproxy-cert-sync --dry-run              # what would change, writes nothing
+journalctl -u wslproxy-cert-sync -n 50 -o cat
+cat /var/lib/wslproxy-cert-sync/last-success   # UTC; alert if > 3 h old
+# undo one record
+sudo cp -p /var/lib/wslproxy-cert-sync/replaced/<domain>%3Alatest.<stamp> \
+  /opt/nginx/data/ssl-certs/storage/file/<domain>%3Alatest
+```
+
+`infra/edge-sync/test-cert-sync.sh` tests every rule above with a throwaway CA
+(OpenSSL 3; on macOS `OPENSSL=/opt/homebrew/opt/openssl@3/bin/openssl`).
+
 ## Delivery-pipeline deploys overwrite edge data
 
 Every `deploy-wslproxy-delivery-pipeline.yml` deploy, in **any** mode except
@@ -89,8 +137,8 @@ install -m 0755 infra/edge-sync/wslproxy-edge-export /usr/local/sbin/
 # pop0
 ssh-keygen -t ed25519 -N '' -C edge-sync@pop0 -f /root/.ssh/edge-sync_ed25519
 ssh-keyscan -t ed25519 195.20.255.201 > /root/.ssh/known_hosts_edge-sync   # verify the fingerprint!
-install -m 0755 infra/edge-sync/wslproxy-edge-sync /usr/local/sbin/
-install -m 0644 infra/edge-sync/wslproxy-edge-sync.{service,timer} /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now wslproxy-edge-sync.timer
+install -m 0755 infra/edge-sync/wslproxy-edge-sync infra/edge-sync/wslproxy-cert-sync /usr/local/sbin/
+install -m 0644 infra/edge-sync/wslproxy-{edge,cert}-sync.{service,timer} /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now wslproxy-edge-sync.timer wslproxy-cert-sync.timer
 # then add the authorized_keys line above on lon1 with pop0's new public key
 ```

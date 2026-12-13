@@ -11,8 +11,23 @@
 # SECRETS_ENCRYPTION_KEY from settings.json, which is never synced.
 # Editor droppings (<uuid>.json.<pid>.<date>~) are excluded by the name
 # match; those leaked an AWS key once (CLAUDE.md gotcha 17).
+#
+# `ssh <lon1> certs` (SSH_ORIGINAL_COMMAND=certs) gets instead the issued
+# certificates for wslproxy-cert-sync: a flat tar.gz of auto-ssl's
+# ssl-certs/storage/file/<domain>%3Alatest records (certificate chain and
+# private key). Only names of that exact form are sent: no ACME challenges,
+# locks, account keys or anything else. Any other command gets the config
+# export above, as before.
 set -eu
 cd /opt/nginx/data
+
+if [ "${SSH_ORIGINAL_COMMAND:-}" = certs ]; then
+  cd ssl-certs/storage/file
+  find . -mindepth 1 -maxdepth 1 -type f -name '*%3Alatest' -print0 \
+    | grep -z -E '^\./[a-z0-9][a-z0-9.-]*%3Alatest$' \
+    | tar --null -T - -czf -
+  exit 0
+fi
 dirs=""
 for d in servers rules waf_policies waf_rules secrets access_profiles; do
   [ -d "$d" ] && dirs="$dirs $d"
