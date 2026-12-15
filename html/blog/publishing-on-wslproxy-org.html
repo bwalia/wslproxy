@@ -4,9 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Tech note: add a blog post or landing page to wslproxy.org, preview it locally, and publish it with the GitHub Pages workflow." />
+  <meta property="article:tag" content="site-ops" />
+  <meta property="article:tag" content="github-pages" />
   <meta property="og:title" content="How to set up and publish a post on wslproxy.org — WSLProxy" />
   <meta property="og:image" content="https://wslproxy.org/images/logo-color.svg" />
   <title>How to set up and publish a post on wslproxy.org — WSLProxy</title>
+  <meta property="article:published_time" content="2026-10-28" />
   <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0c1421" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
@@ -16,6 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/site.css" />
+  <!-- blog-assets:start --><link rel="stylesheet" href="/blog/assets/blog-sidebar.css" /><!-- blog-assets:end -->
 </head>
 <body>
   <header class="nav">
@@ -58,6 +62,7 @@
     </div>
   </header>
 
+  <!-- blog-layout:start --><div class="blog-layout"><!-- blog-layout:end -->
   <article class="blog-article">
     <div class="wrap wrap--read">
       <p class="kicker">Tech note · Site ops</p>
@@ -65,43 +70,63 @@
       <p class="lede">
         wslproxy.org is plain static HTML in this repo's <code>html/</code> folder, published to GitHub Pages by one workflow. This note covers adding a post, previewing it locally, and shipping it, plus how the same pages reach the edges.
       </p>
-      <p class="meta">GitHub Pages · <code>deploy-pages.yml</code> · no build step</p>
+      <p class="meta">GitHub Pages · <code>deploy-pages.yml</code> · one dependency-free sidebar script</p>
+      <!-- blog-date:start --><p class="post-date">Published <time datetime="2026-10-28">28 Oct 2026</time></p><!-- blog-date:end -->
+      <!-- blog-toc:start -->
+      <details class="toc-mobile">
+        <summary>On this page</summary>
+        <nav class="toc-nav" aria-label="On this page (mobile)">
+        <ul>
+          <li class="toc-l2"><a href="#where-the-site-lives">Where the site lives</a></li>
+          <li class="toc-l2"><a href="#1-write-the-post">1. Write the post</a></li>
+          <li class="toc-l2"><a href="#2-list-it">2. List it</a></li>
+          <li class="toc-l2"><a href="#3-preview-locally">3. Preview locally</a></li>
+          <li class="toc-l2"><a href="#4-publish">4. Publish</a></li>
+          <li class="toc-l2"><a href="#the-same-landing-page-on-the-edges">The same landing page on the edges</a></li>
+          <li class="toc-l2"><a href="#checklist">Checklist</a></li>
+        </ul>
+        </nav>
+      </details>
+      <!-- blog-toc:end -->
 
-      <h2>Where the site lives</h2>
+      <h2 id="where-the-site-lives">Where the site lives</h2>
       <ul>
         <li><code>html/index.html</code>: the landing page. <code>docs/index.html</code> is a mirror, so keep both identical.</li>
         <li><code>html/blog/index.html</code>: the blog list. Each post is one file, <code>html/blog/&lt;slug&gt;.html</code>.</li>
         <li><code>html/css/site.css</code>, <code>html/js/theme.js</code>: shared styles and the light/dark toggle. <code>html/images/</code>: post images.</li>
         <li><code>docs/blog/&lt;slug&gt;.md</code>: the Markdown version of each post, for reading on GitHub.</li>
+        <li><code>scripts/site-blog/</code>: adds the sidebar to every post (On this page, Blog archive, Recent weeks, View full archive, Related links) and generates <code>html/blog/archive/</code>. <code>html/blog/assets/</code> holds its CSS and JS.</li>
         <li><code>CNAME</code>: holds <code>wslproxy.org</code>. The workflow copies it into the published site so Pages keeps the custom domain.</li>
       </ul>
 
-      <h2>1. Write the post</h2>
+      <h2 id="1-write-the-post">1. Write the post</h2>
       <ol>
         <li>Copy an existing post, for example <code>html/blog/vpn-only-hosts.html</code>, to <code>html/blog/&lt;slug&gt;.html</code>. Keep the <code>&lt;head&gt;</code>, header and footer as they are. They load <code>/css/site.css</code> and <code>/js/theme.js</code>, which give the post the site theme.</li>
         <li>Update <code>&lt;title&gt;</code>, <code>meta description</code> and <code>og:title</code>/<code>og:image</code>. Use absolute <code>https://wslproxy.org/…</code> URLs for <code>og:image</code>.</li>
         <li>Write the body inside <code>&lt;article class="blog-article"&gt;&lt;div class="wrap wrap--read"&gt;</code>. Available classes: <code>kicker</code>, <code>lede</code>, <code>meta</code>, <code>callout</code>, <code>features</code>, <code>hero-shot</code>, <code>video-frame</code>.</li>
         <li>Put images in <code>html/images/</code> and reference them with root-relative paths (<code>/images/…</code>). Always set <code>width</code>, <code>height</code> and <code>alt</code>.</li>
         <li>Never publish real home or office IPs, keys or tokens in examples. Use <code>203.0.113.0/24</code> and <code>example.com</code>.</li>
+        <li>Add two to four <code>&lt;meta property="article:tag" content="…" /&gt;</code> topics, such as <code>security</code> or <code>dashboard</code>. Related links rank other posts by shared tags and kicker, then shared title words. Internal pages offered as related links are mapped in <code>scripts/site-blog/config.json</code>.</li>
       </ol>
 
-      <h2>2. List it</h2>
+      <h2 id="2-list-it">2. List it</h2>
       <ul>
         <li>Add a <code>post-card</code> at the top of <code>html/blog/index.html</code> so the newest post comes first.</li>
         <li>Add a <code>media-row</code> to the <code>#blog</code> section of <code>html/index.html</code>, then copy the file over the mirror: <code>cp html/index.html docs/index.html</code>.</li>
         <li>Add <code>docs/blog/&lt;slug&gt;.md</code> with a link to the live article.</li>
+        <li>Run <code>node scripts/site-blog/build-blog.mjs</code> from the repo root and commit what it changes. It gives the headings ids, writes the sidebar between <code>&lt;!-- blog-… --&gt;</code> markers, pins the publication date as <code>article:published_time</code> (the date git first saw the file, unless you set it) and regenerates the archive pages. Don't edit inside the markers or under <code>html/blog/archive/</code> by hand.</li>
       </ul>
 
-      <h2>3. Preview locally</h2>
+      <h2 id="3-preview-locally">3. Preview locally</h2>
       <pre><code>cd html &amp;&amp; python3 -m http.server 8000
 # open http://localhost:8000/blog/&lt;slug&gt;.html</code></pre>
       <p>Serve from <code>html/</code> so root-relative paths resolve the same way they do in production. Check both themes and a narrow (phone-width) window.</p>
 
-      <h2>4. Publish</h2>
+      <h2 id="4-publish">4. Publish</h2>
       <p>
         Open a PR and merge it to <code>main</code>. <code>.github/workflows/deploy-pages.yml</code> runs on any push to <code>main</code> that touches
         <code>html/index.html</code>, <code>html/blog/**</code>, <code>html/css|js|images/**</code>, <code>html/waf/**</code>, <code>html/swagger/**</code> or <code>CNAME</code>.
-        It assembles <code>site/</code>, adds <code>.nojekyll</code> and the CNAME, and deploys to GitHub Pages. To re-publish without a code change, use <em>Run workflow</em> on the Actions tab.
+        It runs the sidebar script (so a post merged without it still ships complete), assembles <code>site/</code>, adds <code>.nojekyll</code> and the CNAME, and deploys to GitHub Pages. To re-publish without a code change, use <em>Run workflow</em> on the Actions tab.
       </p>
       <pre><code>gh workflow run deploy-pages.yml
 gh run watch
@@ -112,7 +137,7 @@ curl -sI https://wslproxy.org/blog/&lt;slug&gt;.html | head -1   # HTTP/2 200</c
         "Assemble static site" step and an entry in <code>on.push.paths</code>. Otherwise it never reaches Pages.
       </div>
 
-      <h2>The same landing page on the edges</h2>
+      <h2 id="the-same-landing-page-on-the-edges">The same landing page on the edges</h2>
       <p>
         Each edge also serves <code>html/index.html</code> from its own <code>default.conf</code> landing vhost. The Ansible template
         <code>infra/ansible/roles/wslproxy/templates/default.conf.j2</code> builds its <code>server_name</code> from <code>nginx_default_server_frontend</code>,
@@ -120,16 +145,76 @@ curl -sI https://wslproxy.org/blog/&lt;slug&gt;.html | head -1   # HTTP/2 200</c
         Edge copies are updated by a <code>code</code> deploy of the delivery pipeline, not by the Pages workflow.
       </p>
 
-      <h2>Checklist</h2>
+      <h2 id="checklist">Checklist</h2>
       <ul>
         <li>Post file, <code>&lt;title&gt;</code> and meta tags</li>
         <li>Card in <code>blog/index.html</code>, row in the landing <code>#blog</code> section, <code>docs/index.html</code> mirror updated</li>
         <li>Markdown copy in <code>docs/blog/</code></li>
+        <li><code>article:tag</code> metas, then <code>build-blog.mjs</code> run and its changes committed (the PR check runs <code>--check</code>)</li>
         <li>Previewed in light, dark and phone-width</li>
         <li>Merged to <code>main</code>, workflow green, URL returns 200</li>
       </ul>
     </div>
   </article>
+  <!-- blog-sidebar:start -->
+    <aside class="blog-sidebar" aria-label="Blog sidebar">
+      <section class="sb-section sb-toc">
+        <h2 class="sb-title" id="sb-toc-title">On this page</h2>
+        <nav class="toc-nav" aria-labelledby="sb-toc-title">
+        <ul>
+          <li class="toc-l2"><a href="#where-the-site-lives">Where the site lives</a></li>
+          <li class="toc-l2"><a href="#1-write-the-post">1. Write the post</a></li>
+          <li class="toc-l2"><a href="#2-list-it">2. List it</a></li>
+          <li class="toc-l2"><a href="#3-preview-locally">3. Preview locally</a></li>
+          <li class="toc-l2"><a href="#4-publish">4. Publish</a></li>
+          <li class="toc-l2"><a href="#the-same-landing-page-on-the-edges">The same landing page on the edges</a></li>
+          <li class="toc-l2"><a href="#checklist">Checklist</a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-archive" data-weeks='{"2026-10-26":2,"2026-09-14":1}' data-months='{"2026-10":2,"2026-09":1}' data-archive-base="/blog/archive/" data-index-suffix="">
+        <h2 class="sb-title" id="sb-archive-title">Blog archive</h2>
+        <nav aria-labelledby="sb-archive-title">
+        <!-- period:start --><div class="sb-periods">
+          <span class="sb-period sb-this-week"><span class="sb-label">Week of 14 Dec 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+          <span class="sb-period sb-this-month"><span class="sb-label">December 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+        </div><!-- period:end -->
+        <ul class="sb-years">
+          <li class="sb-year">
+            <div class="sb-year-row">
+              <button type="button" class="sb-toggle" aria-expanded="true" aria-controls="sb-year-2026" aria-label="Show months in 2026"><span aria-hidden="true">&#9656;</span></button>
+              <a href="/blog/archive/2026/"><span class="sb-label">2026</span><span class="sb-count" aria-label="3 posts in 2026">3</span></a>
+            </div>
+            <ul class="sb-months" id="sb-year-2026">
+              <li><a href="/blog/archive/2026/10/" aria-current="true"><span class="sb-label">October</span><span class="sb-count" aria-label="2 posts in October 2026">2</span></a></li>
+              <li><a href="/blog/archive/2026/09/"><span class="sb-label">September</span><span class="sb-count" aria-label="1 post in September 2026">1</span></a></li>
+            </ul>
+          </li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-weeks">
+        <h2 class="sb-title" id="sb-weeks-title">Recent weeks</h2>
+        <nav aria-labelledby="sb-weeks-title">
+        <ul>
+          <li><a href="/blog/archive/week/2026-10-26/"><span class="sb-label">Week of 26 Oct 2026</span><span class="sb-count" aria-label="2 posts">2</span></a></li>
+          <li><a href="/blog/archive/week/2026-09-14/"><span class="sb-label">Week of 14 Sep 2026</span><span class="sb-count" aria-label="1 post">1</span></a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-full">
+        <a class="sb-full-link" href="/blog/archive/">View full archive <span aria-hidden="true">&rarr;</span></a>
+      </section>
+      <section class="sb-section sb-related">
+        <h2 class="sb-title" id="sb-related-title">Related links</h2>
+        <nav aria-labelledby="sb-related-title">
+        <ul>
+          <li class="sb-page"><a href="/swagger/swagger.html">Admin API reference</a><span class="sb-sub">Swagger UI for the control-plane API</span></li>
+        </ul>
+        </nav>
+      </section>
+    </aside>
+  </div><!-- blog-sidebar:end -->
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
@@ -149,5 +234,6 @@ curl -sI https://wslproxy.org/blog/&lt;slug&gt;.html | head -1   # HTTP/2 200</c
       WSLProxyTheme.bind();
     }
   </script>
+  <!-- blog-script:start --><script src="/blog/assets/blog-sidebar.js" defer></script><!-- blog-script:end -->
 </body>
 </html>

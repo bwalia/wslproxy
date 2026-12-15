@@ -4,9 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Make int/test hostnames VPN-only with a WSLProxy access profile: one field on the host, generated allow/deny rules, fail-closed, no nginx reload." />
+  <meta property="article:tag" content="access-control" />
+  <meta property="article:tag" content="zero-trust" />
+  <meta property="article:tag" content="vpn" />
+  <meta property="article:tag" content="security" />
   <meta property="og:title" content="Lock pre-prod hosts to your VPN with one field — WSLProxy" />
   <meta property="og:image" content="https://wslproxy.org/images/vpn-access-flow.svg" />
   <title>Lock pre-prod hosts to your VPN with one field — WSLProxy</title>
+  <meta property="article:published_time" content="2026-10-28" />
   <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0c1421" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
@@ -16,6 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/site.css" />
+  <!-- blog-assets:start --><link rel="stylesheet" href="/blog/assets/blog-sidebar.css" /><!-- blog-assets:end -->
 </head>
 <body>
   <header class="nav">
@@ -58,6 +64,7 @@
     </div>
   </header>
 
+  <!-- blog-layout:start --><div class="blog-layout"><!-- blog-layout:end -->
   <article class="blog-article">
     <div class="wrap wrap--read">
       <p class="kicker">How-to · Zero Trust edge</p>
@@ -66,6 +73,24 @@
         Keep <code>int.</code> and <code>test.</code> hostnames on public DNS, but answer only to clients that come in through your VPN or office network. Everyone else gets a branded 403 "VPN required" page. You don't need to reload nginx or set up private DNS.
       </p>
       <p class="meta">Access profiles · <code>cidr</code> matching · fail-closed by design</p>
+      <!-- blog-date:start --><p class="post-date">Published <time datetime="2026-10-28">28 Oct 2026</time></p><!-- blog-date:end -->
+      <!-- blog-toc:start -->
+      <details class="toc-mobile">
+        <summary>On this page</summary>
+        <nav class="toc-nav" aria-label="On this page (mobile)">
+        <ul>
+          <li class="toc-l2"><a href="#why-not-just-allow-deny-in-nginx">Why not just allow/deny in nginx?</a></li>
+          <li class="toc-l2"><a href="#1-get-the-real-client-ip-right-first">1. Get the real client IP right first</a></li>
+          <li class="toc-l2"><a href="#2-define-the-profile">2. Define the profile</a></li>
+          <li class="toc-l2"><a href="#3-attach-it-to-the-host">3. Attach it to the host</a></li>
+          <li class="toc-l2"><a href="#4-verify-from-both-sides">4. Verify from both sides</a></li>
+          <li class="toc-l2"><a href="#the-vpn-required-page">The &quot;VPN required&quot; page</a></li>
+          <li class="toc-l2"><a href="#going-further-per-user-access">Going further: per-user access</a></li>
+          <li class="toc-l2"><a href="#read-more">Read more</a></li>
+        </ul>
+        </nav>
+      </details>
+      <!-- blog-toc:end -->
 
       <figure class="hero-shot">
         <img
@@ -78,7 +103,7 @@
         <figcaption>Where the access-profile check sits in the WSLProxy request path.</figcaption>
       </figure>
 
-      <h2>Why not just allow/deny in nginx?</h2>
+      <h2 id="why-not-just-allow-deny-in-nginx">Why not just allow/deny in nginx?</h2>
       <p>
         Static <code>allow</code>/<code>deny</code> blocks need a reload for every change, and they live outside the control plane that already routes the host.
         Hand-written WSLProxy rules can do it, but a VPN rule only works in a pair. The selector drops any rule whose IP check fails, so a lone "allow from VPN" rule
@@ -88,14 +113,14 @@
         An <strong>access profile</strong> is a named bundle of protected endpoints. Each endpoint expands into the correct allow/deny pair when the config loads, so the pairing is never left to memory.
       </p>
 
-      <h2>1. Get the real client IP right first</h2>
+      <h2 id="1-get-the-real-client-ip-right-first">1. Get the real client IP right first</h2>
       <p>
         <code>cidr</code> matching checks <code>remote_addr</code>. If Cloudflare or another proxy sits in front, configure <code>data/real_ip/</code> before anything else. Then check:
       </p>
       <pre><code>curl -sI https://int.example.com/ | grep -i x-origin-ip</code></pre>
       <p>It must show <em>your</em> public or VPN exit address, not the front proxy's.</p>
 
-      <h2>2. Define the profile</h2>
+      <h2 id="2-define-the-profile">2. Define the profile</h2>
       <p>Create <code>data/access_profiles/prod/example-preprod.json</code> on every edge that serves the host:</p>
       <pre><code>{
   "name": "example-preprod",
@@ -112,7 +137,7 @@
         <li>Optional: per-endpoint <code>allow_cidrs</code>, wslvpn <code>groups</code>, <code>deny_code</code>, and a custom base64 <code>deny_message</code>.</li>
       </ul>
 
-      <h2>3. Attach it to the host</h2>
+      <h2 id="3-attach-it-to-the-host">3. Attach it to the host</h2>
       <p>Add one field to <code>data/servers/prod/host:int.example.com.json</code>:</p>
       <pre><code>"access_profile": "example-preprod"</code></pre>
       <p>
@@ -125,7 +150,7 @@
         <code>access_profile failed, denying all requests for &lt;host&gt;</code>.
       </div>
 
-      <h2>4. Verify from both sides</h2>
+      <h2 id="4-verify-from-both-sides">4. Verify from both sides</h2>
       <pre><code># Off the VPN — expect 403 and the "VPN required" page
 curl -so /dev/null -w '%{http_code}\n' https://int.example.com/
 
@@ -139,25 +164,86 @@ curl -sI https://int.example.com/ | grep -iE '^x-(wsl-vpn|origin-ip)'
         ACME challenges stay reachable without the VPN, because <code>/.well-known/acme-challenge/</code> has its own nginx location that never runs the rule gateway. Certificates keep renewing.
       </p>
 
-      <h2>The "VPN required" page</h2>
+      <h2 id="the-vpn-required-page">The "VPN required" page</h2>
       <p>
         Denied visitors see a self-contained page with light and dark styling, a reload button, and a link back to <a href="https://wslproxy.org/">wslproxy.org</a>, so anyone who lands on it can see what is protecting the host.
         Set <code>deny_message</code> on a profile to replace it with your own HTML.
       </p>
 
-      <h2>Going further: per-user access</h2>
+      <h2 id="going-further-per-user-access">Going further: per-user access</h2>
       <p>
         A CIDR check answers <em>"did this request come in over the VPN?"</em>. To answer <em>"who sent it?"</em>, set <code>WSL_CONTROL_URL</code>, then add <code>groups</code> to a profile or endpoint.
         WSLProxy resolves the client address against the <a href="https://github.com/bwalia/wslvpn">wslvpn</a> control plane and matches group membership. That is the Zero Trust step up from a network allow-list.
       </p>
 
-      <h2>Read more</h2>
+      <h2 id="read-more">Read more</h2>
       <ul>
         <li><a href="https://github.com/bwalia/wslproxy/blob/main/docs/VPN_ACCESS.md">docs/VPN_ACCESS.md</a>: full field reference, generated priorities, identity setup</li>
         <li><a href="https://github.com/bwalia/wslproxy">github.com/bwalia/wslproxy</a>: source, Docker quick start, Ansible POP deploys</li>
       </ul>
     </div>
   </article>
+  <!-- blog-sidebar:start -->
+    <aside class="blog-sidebar" aria-label="Blog sidebar">
+      <section class="sb-section sb-toc">
+        <h2 class="sb-title" id="sb-toc-title">On this page</h2>
+        <nav class="toc-nav" aria-labelledby="sb-toc-title">
+        <ul>
+          <li class="toc-l2"><a href="#why-not-just-allow-deny-in-nginx">Why not just allow/deny in nginx?</a></li>
+          <li class="toc-l2"><a href="#1-get-the-real-client-ip-right-first">1. Get the real client IP right first</a></li>
+          <li class="toc-l2"><a href="#2-define-the-profile">2. Define the profile</a></li>
+          <li class="toc-l2"><a href="#3-attach-it-to-the-host">3. Attach it to the host</a></li>
+          <li class="toc-l2"><a href="#4-verify-from-both-sides">4. Verify from both sides</a></li>
+          <li class="toc-l2"><a href="#the-vpn-required-page">The &quot;VPN required&quot; page</a></li>
+          <li class="toc-l2"><a href="#going-further-per-user-access">Going further: per-user access</a></li>
+          <li class="toc-l2"><a href="#read-more">Read more</a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-archive" data-weeks='{"2026-10-26":2,"2026-09-14":1}' data-months='{"2026-10":2,"2026-09":1}' data-archive-base="/blog/archive/" data-index-suffix="">
+        <h2 class="sb-title" id="sb-archive-title">Blog archive</h2>
+        <nav aria-labelledby="sb-archive-title">
+        <!-- period:start --><div class="sb-periods">
+          <span class="sb-period sb-this-week"><span class="sb-label">Week of 14 Dec 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+          <span class="sb-period sb-this-month"><span class="sb-label">December 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+        </div><!-- period:end -->
+        <ul class="sb-years">
+          <li class="sb-year">
+            <div class="sb-year-row">
+              <button type="button" class="sb-toggle" aria-expanded="true" aria-controls="sb-year-2026" aria-label="Show months in 2026"><span aria-hidden="true">&#9656;</span></button>
+              <a href="/blog/archive/2026/"><span class="sb-label">2026</span><span class="sb-count" aria-label="3 posts in 2026">3</span></a>
+            </div>
+            <ul class="sb-months" id="sb-year-2026">
+              <li><a href="/blog/archive/2026/10/" aria-current="true"><span class="sb-label">October</span><span class="sb-count" aria-label="2 posts in October 2026">2</span></a></li>
+              <li><a href="/blog/archive/2026/09/"><span class="sb-label">September</span><span class="sb-count" aria-label="1 post in September 2026">1</span></a></li>
+            </ul>
+          </li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-weeks">
+        <h2 class="sb-title" id="sb-weeks-title">Recent weeks</h2>
+        <nav aria-labelledby="sb-weeks-title">
+        <ul>
+          <li><a href="/blog/archive/week/2026-10-26/"><span class="sb-label">Week of 26 Oct 2026</span><span class="sb-count" aria-label="2 posts">2</span></a></li>
+          <li><a href="/blog/archive/week/2026-09-14/"><span class="sb-label">Week of 14 Sep 2026</span><span class="sb-count" aria-label="1 post">1</span></a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-full">
+        <a class="sb-full-link" href="/blog/archive/">View full archive <span aria-hidden="true">&rarr;</span></a>
+      </section>
+      <section class="sb-section sb-related">
+        <h2 class="sb-title" id="sb-related-title">Related links</h2>
+        <nav aria-labelledby="sb-related-title">
+        <ul>
+          <li class="sb-page"><a href="/waf/">WAF &amp; security</a><span class="sb-sub">Rules, rate limits and access control at the edge</span></li>
+          <li class="sb-page"><a href="/#pipeline">How traffic moves through WSLProxy</a><span class="sb-sub">DNS, edge, rules and origin, step by step</span></li>
+        </ul>
+        </nav>
+      </section>
+    </aside>
+  </div><!-- blog-sidebar:end -->
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
@@ -177,5 +263,6 @@ curl -sI https://int.example.com/ | grep -iE '^x-(wsl-vpn|origin-ip)'
       WSLProxyTheme.bind();
     }
   </script>
+  <!-- blog-script:start --><script src="/blog/assets/blog-sidebar.js" defer></script><!-- blog-script:end -->
 </body>
 </html>

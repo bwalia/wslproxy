@@ -1,0 +1,66 @@
+{
+  "repoRoot": "../..",
+  "postsDir": "html/blog",
+  "siteUrl": "https://wslproxy.org",
+  "blogPath": "/blog/",
+  "linkStyle": "root",
+  "archiveDir": "archive",
+  "assetsDir": "assets",
+  "pageSize": 20,
+  "archiveTemplate": "vpn-only-hosts.html",
+  "archiveWrapClass": "wrap",
+  "blogIndex": "",
+  "titleSuffix": " — WSLProxy",
+  "categoryPattern": "<p class=\"kicker\">([^<]+)</p>",
+  "categorySplit": "·",
+  "insertDateAfter": "<p class=\"meta\">[\\s\\S]*?</p>",
+  "mobileTocAfter": "<!-- blog-date:end -->",
+  "stopwords": [
+    "wslproxy",
+    "org"
+  ],
+  "relatedLimit": 5,
+  "relatedPagesLimit": 2,
+  "sitePages": [
+    {
+      "keywords": [
+        "security",
+        "access-control",
+        "zero-trust",
+        "waf"
+      ],
+      "title": "WAF & security",
+      "url": "/waf/",
+      "note": "Rules, rate limits and access control at the edge"
+    },
+    {
+      "keywords": [
+        "dashboard",
+        "analytics",
+        "traffic"
+      ],
+      "title": "WSLProxy features",
+      "url": "/#features",
+      "note": "What the gateway and admin dashboard do"
+    },
+    {
+      "keywords": [
+        "api",
+        "automation",
+        "site-ops"
+      ],
+      "title": "Admin API reference",
+      "url": "/swagger/swagger.html",
+      "note": "Swagger UI for the control-plane API"
+    },
+    {
+      "keywords": [
+        "vpn",
+        "traffic"
+      ],
+      "title": "How traffic moves through WSLProxy",
+      "url": "/#pipeline",
+      "note": "DNS, edge, rules and origin, step by step"
+    }
+  ]
+}
