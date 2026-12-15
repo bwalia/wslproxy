@@ -230,6 +230,9 @@ html.dark .theme-toggle .icon-moon { display: none; }
   font-size: var(--fs-h1); margin: 0 0 10px; color: var(--ink);
 }
 .blog-lede { color: var(--on-steel-muted); margin: 0 0 32px; font-size: var(--fs-lead); }
+.blog-archive-link { margin: -16px 0 28px; font-size: 15px; color: var(--on-steel-faint); }
+.blog-archive-link a { color: var(--brass); font-weight: 600; }
+.blog-archive-link a:hover { text-decoration: underline; }
 .post-card {
   display: block; padding: 20px 22px; border: 1px solid var(--line-strong);
   border-radius: var(--radius); background: var(--surface);

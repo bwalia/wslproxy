@@ -1,0 +1,35 @@
+name: Blog sidebar + archive check
+
+# html/blog/ posts are hand-written HTML. scripts/site-blog/build-blog.mjs adds
+# the sidebar (On this page, Blog archive, Recent weeks, View full archive,
+# Related links) to every post and generates html/blog/archive/. This fails
+# when a post was added or edited without re-running it:
+#   node scripts/site-blog/build-blog.mjs
+# (deploy-pages.yml also runs it before publishing.)
+
+on:
+  pull_request:
+    paths:
+      - "html/blog/**"
+      - "scripts/site-blog/**"
+      - ".github/workflows/site-blog-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # an undated new post falls back to the date git first saw it
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Unit tests (archive, weeks, related links, heading ids)
+        run: node --test scripts/site-blog/blog-archive.test.mjs
+      - name: Generated sidebar and archive pages are up to date
+        run: node scripts/site-blog/build-blog.mjs --check

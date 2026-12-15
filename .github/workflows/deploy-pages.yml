@@ -18,6 +18,7 @@ on:
       - "html/404.html"
       - "html/403.html"
       - "html/blog/**"
+      - "scripts/site-blog/**"
       - "html/waf/**"
       - "html/swagger/**"
       - "html/css/**"
@@ -41,6 +42,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # an undated new post falls back to the date git first saw it
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Sidebar on every post + html/blog/archive/ (scripts/site-blog/), so a
+      # post merged without running the script still ships complete.
+      - name: Build blog sidebar and archive pages
+        run: node scripts/site-blog/build-blog.mjs
 
       # In order: explicit override, the repo's own CNAME file, the Pages API.
       # Worked out in bash rather than a `${{ a && b || c }}` expression:
@@ -80,7 +92,7 @@ jobs:
           cp html/404.html site/404.html 2>/dev/null || true
           cp html/403.html site/403.html 2>/dev/null || true
 
-          # Blog (Geographic Traffic Distribution and future posts)
+          # Blog: posts, assets/ (sidebar CSS/JS) and the generated archive/
           if [ -d html/blog ]; then
             cp -R html/blog site/blog
           fi
