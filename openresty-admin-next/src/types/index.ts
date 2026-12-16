@@ -602,8 +602,12 @@ export interface LogFilters {
   offset?: number;
 }
 
+/** Either `logs` (rows picked in the UI) or `log_type` (+ optional
+ *  `domain`), which makes the backend read the log tail itself. */
 export interface AIAnalysisRequest {
-  logs: (AccessLogEntry | ErrorLogEntry)[];
+  logs?: (AccessLogEntry | ErrorLogEntry)[];
+  log_type?: "error" | "access";
+  domain?: string;
   context?: string;
   question?: string;
 }
@@ -614,6 +618,9 @@ export interface AIAnalysisResponse {
   recommendations?: string[];
   severity?: "low" | "medium" | "high" | "critical";
   related_patterns?: string[];
+  /** What was analysed, e.g. "214 error log lines for api.example.com". */
+  source?: string;
+  model?: string;
 }
 
 /**

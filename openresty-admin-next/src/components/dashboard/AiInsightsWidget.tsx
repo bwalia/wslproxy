@@ -17,26 +17,12 @@ import { useDataProvider } from "@/hooks/useResource";
 import { useNotification } from "@/contexts/NotificationContext";
 import { cn } from "@/lib/utils/cn";
 import { SEVERITY_BADGE } from "@/lib/dashboard/constants";
-import type { AIAnalysisResponse, AccessLogEntry, ErrorLogEntry } from "@/types";
+import type { AIAnalysisResponse } from "@/types";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Dashboard AI-insights widget.
-
-   Mirrors the legacy openresty-admin/src/component/AiInsightsPanel —
-   analyses the raw nginx error-log text (same endpoint that feeds the
-   LogsSection below) through a local Ollama model and renders the
-   structured envelope.
-
-   Why raw text (not `/logs/errors` structured entries):
-    - The structured endpoint isn't populated on every deployment —
-      it depends on the metrics worker being set up.  The raw
-      `/openresty/error_logs` file tail is always available.
-    - Legacy dashboard used raw text, so this matches existing
-      operator expectations + keeps prompt engineering consistent.
-
-   The panel splits the raw text by newline, wraps each line in
-   `{ raw: "..." }` so it matches the `AIAnalysisRequest.logs` shape,
-   then forwards to `analyzeWithAI()`.
+   Dashboard AI-insights widget: one click analyses the recent nginx error
+   log with Claude on AWS Bedrock (POST /api/ai/analyze, log_type "error";
+   the backend reads the log tail itself — see api/ai_analyze.lua).
    ────────────────────────────────────────────────────────────────────────── */
 
 export default function AiInsightsWidget() {
@@ -47,81 +33,28 @@ export default function AiInsightsWidget() {
   const [result, setResult] = useState<AIAnalysisResponse | null>(null);
   const [modelName, setModelName] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(true);
 
   const run = useCallback(async () => {
     setLoading(true);
     setResult(null);
     try {
-      // 1. Verify a local model is available — fail fast with a
-      //    pointable error rather than letting `analyzeWithAI` 500.
+      // Fail fast with the configuration problem rather than a 503.
       if (aiAvailable === null) {
         try {
           const models = await dp.getAIModels();
-          const list = models?.data?.models ?? [];
-          const available = list.length > 0;
+          const available = models?.data?.healthy === true;
           setAiAvailable(available);
           setModelName(models?.data?.default ?? null);
-          if (!available) {
-            notify(
-              "No local Ollama models detected. Start Ollama and `ollama pull llama3.2` to enable analysis.",
-              { type: "info" },
-            );
-            return;
-          }
+          setAiError(models?.data?.error ?? null);
+          if (!available) return;
         } catch {
           /* fall through — analyze will surface the underlying error */
         }
       }
 
-      // 2. Pull the same raw error log that LogsSection renders.
-      //    The global ref is populated by LogsSection on mount; if
-      //    it hasn't fetched yet, pull fresh ourselves.
-      const globalRef = (window as unknown as {
-        __wslproxyLogs?: { error?: string };
-      }).__wslproxyLogs;
-      let rawText = globalRef?.error ?? "";
-      if (!rawText) {
-        // Backend returns `{ data: { logs: "<raw text>" } }` for both
-        // log endpoints.  Older deployments used `data.error_log` or
-        // returned a bare string — accept all three shapes so the
-        // widget works regardless of which version is running.
-        const logs = (await dp.getLogs("openresty/error_logs")) as {
-          data?: { logs?: string; error_log?: string } | string;
-        };
-        const payload = logs?.data;
-        if (typeof payload === "string") {
-          rawText = payload;
-        } else if (payload && typeof payload === "object") {
-          rawText = payload.logs ?? payload.error_log ?? "";
-        }
-      }
-
-      // 3. Normalize into the `logs: (AccessLogEntry | ErrorLogEntry)[]`
-      //    shape the analyser expects.  Legacy did the same — each
-      //    entry gets a `raw` key carrying the original line.
-      const lines = rawText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-      if (lines.length === 0) {
-        notify("No recent error log entries to analyze", { type: "info" });
-        return;
-      }
-
-      const logEntries = lines.map(
-        (line): ErrorLogEntry | AccessLogEntry =>
-          ({ raw: line }) as unknown as ErrorLogEntry,
-      );
-
-      // 4. Ship it.
-      const res = await dp.analyzeWithAI({
-        logs: logEntries,
-        question:
-          "Identify recurring errors, upstream failures, 5xx spikes, SSL issues, rate-limit hits and WAF blocks. Ignore successful 2xx entries unless they reveal a pattern.",
-        context: "nginx/openresty reverse proxy error.log, last ~10 KB",
-      });
+      const res = await dp.analyzeWithAI({ log_type: "error" });
       setResult(res?.data ?? null);
       if (!res?.data) {
         notify("Analysis returned no result", { type: "info" });
@@ -151,8 +84,8 @@ export default function AiInsightsWidget() {
               AI Error Log Analysis
             </h2>
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-              Local Ollama — data never leaves this host
-              {modelName ? ` · model: ${modelName}` : ""}
+              Claude on AWS Bedrock
+              {modelName ? ` · ${modelName}` : ""}
             </p>
           </div>
         </div>
@@ -180,13 +113,7 @@ export default function AiInsightsWidget() {
         {aiAvailable === false && (
           <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              No local Ollama models detected. Run{" "}
-              <code className="rounded bg-amber-100 px-1 font-mono dark:bg-amber-900/50">
-                ollama pull llama3.2
-              </code>{" "}
-              on the host to enable analysis.
-            </span>
+            <span>{aiError ?? "AI log analysis is not configured."}</span>
           </div>
         )}
 
