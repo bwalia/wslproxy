@@ -171,6 +171,9 @@ COPY ./api /usr/local/openresty/nginx/html/api
 COPY ./nginx-${APP_ENV}.conf.tmpl /tmp/nginx.conf.tmpl
 COPY ./resolver.conf.tmpl /tmp/resolver.conf.tmpl
 COPY ./html/swagger /usr/local/openresty/nginx/html/swagger
+# Branded rate-limit pages, served from `root html` by location @wsl_503
+# (the `COPY ./html` above lands one level up, outside html/).
+COPY ./html/errors /usr/local/openresty/nginx/html/errors
 
 #RUN chmod -R 777 /usr/local/openresty/nginx/html/data && chmod -R 777 /usr/local/openresty/nginx/html/data/servers 
 
