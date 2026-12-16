@@ -190,6 +190,24 @@ http {
     # Also add burst allowance to handle initial page loads
     limit_req zone=req_zone burst=90 nodelay;
 
+    # limit_req rejects with 503. On a branded host that rejection gets
+    # html/errors/rate-limit-<brand>.html (plus Retry-After) instead of the
+    # generic /50x.html; see location @wsl_503 in the public server blocks.
+    # Every other 503, and every other host, still gets /50x.html.
+    # To brand another site: add a host regex here and its html page.
+    map $host $wsl_rate_limit_brand {
+        default    "";
+        ~*opsapi   opsapi;
+    }
+    map "$limit_req_status:$wsl_rate_limit_brand" $wsl_503_page {
+        default                    /50x.html;
+        "~^REJECTED:(?<brand>.+)$" /errors/rate-limit-$brand.html;
+    }
+    map $wsl_503_page $wsl_503_retry_after {
+        /50x.html  "";
+        default    30;
+    }
+
     init_by_lua_file /usr/local/openresty/nginx/html/api/init.lua;
 
     init_worker_by_lua_block {
@@ -1191,11 +1209,21 @@ server {
 
         error_page  403              /403.html;
         error_page  404              /404.html;
-        error_page  500 502 503 504  /50x.html;
+        error_page  500 502 504      /50x.html;
+        # 503: branded rate-limit page for limit_req rejections on hosts in
+        # the $wsl_rate_limit_brand map, /50x.html for everything else.
+        error_page  503              @wsl_503;
 
         location = /403.html { root html; internal; }
         location = /404.html { root html; internal; }
         location = /50x.html { root html; internal; }
+        location @wsl_503 {
+            root html;
+            ssi on;
+            add_header Retry-After $wsl_503_retry_after always;
+            add_header Cache-Control "no-store" always;
+            try_files $wsl_503_page /50x.html;
+        }
 
         location ~ /\.ht {
             deny  all;
@@ -1572,11 +1600,21 @@ server {
 
         error_page  403              /403.html;
         error_page  404              /404.html;
-        error_page  500 502 503 504  /50x.html;
+        error_page  500 502 504      /50x.html;
+        # 503: branded rate-limit page for limit_req rejections on hosts in
+        # the $wsl_rate_limit_brand map, /50x.html for everything else.
+        error_page  503              @wsl_503;
 
         location = /403.html { root html; internal; }
         location = /404.html { root html; internal; }
         location = /50x.html { root html; internal; }
+        location @wsl_503 {
+            root html;
+            ssi on;
+            add_header Retry-After $wsl_503_retry_after always;
+            add_header Cache-Control "no-store" always;
+            try_files $wsl_503_page /50x.html;
+        }
 
         location ~ /\.ht {
             deny  all;
