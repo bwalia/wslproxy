@@ -1,30 +1,38 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { JetBrains_Mono, Poppins, Unbounded } from "next/font/google";
+import localFont from "next/font/local";
 import Providers from "./providers";
 import "./globals.css";
 
 // Same families as workstation-website (src/app/layout.js): Poppins for body
 // and UI, Unbounded for display headings, JetBrains Mono for code and data.
-const poppins = Poppins({
-  subsets: ["latin"],
+// Bundled (latin subset, SIL OFL, see fonts/OFL.txt) instead of next/font/google:
+// the build then never calls Google Fonts, whose answer for Unbounded broke the
+// CI image build ("next/font/google queries have exactly one entry").
+const poppins = localFont({
+  src: [
+    { path: "./fonts/poppins-400-latin.woff2", weight: "400" },
+    { path: "./fonts/poppins-500-latin.woff2", weight: "500" },
+    { path: "./fonts/poppins-600-latin.woff2", weight: "600" },
+    { path: "./fonts/poppins-700-latin.woff2", weight: "700" },
+  ],
   display: "swap",
   variable: "--font-poppins",
-  weight: ["400", "500", "600", "700"],
 });
 
-const unbounded = Unbounded({
-  subsets: ["latin"],
+// Variable fonts: one file covers every weight.
+const unbounded = localFont({
+  src: "./fonts/unbounded-latin.woff2",
+  weight: "500 700",
   display: "swap",
   variable: "--font-unbounded",
-  weight: ["500", "600", "700"],
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
+const jetbrains = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "400 500",
   display: "swap",
   variable: "--font-jetbrains",
-  weight: ["400", "500"],
 });
 
 const siteName = "WSLProxy Admin";
