@@ -237,6 +237,18 @@ jobs:
           fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
+      # A macOS runner started as a launchd service (the prod `acc` runner on
+      # the Mac Studio) does not inherit the login shell's PATH, so Homebrew's
+      # ansible/brew are invisible and this job failed with "No supported
+      # package manager found" (run 49776078213). Add the Homebrew prefixes
+      # that exist; a no-op on Linux runners.
+      - name: Add Homebrew to PATH (macOS runners)
+        run: |
+          for d in /opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin; do
+            [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
+          done
+          true
+
       - name: Install Ansible
         run: |
           if command -v ansible &> /dev/null; then
