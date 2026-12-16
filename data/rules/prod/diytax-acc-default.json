@@ -30,10 +30,6 @@
         "origin-uk-002"
     ],
     "servers": [
-        "host:acc.diytaxreturn.co.uk",
-        "host:qa-agent-api.diytaxreturn.co.uk",
-        "host:qa-agent.diytaxreturn.co.uk",
-        "host:fixloop.diytaxreturn.co.uk",
-        "host:app.fixloop.run"
+        "host:acc.diytaxreturn.co.uk"
     ]
 }

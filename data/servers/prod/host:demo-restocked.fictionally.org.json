@@ -1,0 +1,26 @@
+{
+    "config": "YzJWeWRtVnlJSHNLSUNBZ0lDQWdiR2x6ZEdWdUlEZ3dPeUFnSXlCTWFYTjBaVzRnYjI0Z2NHOXlkQ0FvU0ZSVVVDa0tJQ0FnSUNBZ2MyVnlkbVZ5WDI1aGJXVWdaR1Z0YnkxeVpYTjBiMk5yWldRdVptbGpkR2x2Ym1Gc2JIa3ViM0puT3lBZ0l5QlpiM1Z5SUdSdmJXRnBiaUJ1WVcxbENpQWdJQ0FnSUhKdmIzUWdMM1poY2k5M2QzY3ZhSFJ0YkRzZ0lDTWdSRzlqZFcxbGJuUWdjbTl2ZENCa2FYSmxZM1J2Y25rS0lDQWdJQ0FnYVc1a1pYZ2dhVzVrWlhndWFIUnRiRHNnSUNNZ1JHVm1ZWFZzZENCcGJtUmxlQ0JtYVd4bGN3b2dJQ0FnSUNCaFkyTmxjM05mYkc5bklHeHZaM012WVdOalpYTnpMbXh2WnpzZ0lDTWdRV05qWlhOeklHeHZaeUJtYVd4bElHeHZZMkYwYVc5dUNpQWdJQ0FnSUdWeWNtOXlYMnh2WnlCc2IyZHpMMlZ5Y205eUxteHZaenNnSUNNZ1JYSnliM0lnYkc5bklHWnBiR1VnYkc5allYUnBiMjRLQ2dvS0lDQjlDZ29nSUE9PQ==",
+    "created_at": 1796209249,
+    "id": "host:demo-restocked.fictionally.org",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "pop_ids": [
+        "pop0",
+        "lon1"
+    ],
+    "profile_id": "prod",
+    "proxy_pass": "http://localhost",
+    "rules": [
+        "source-ai-vps005"
+    ],
+    "server_name": "demo-restocked.fictionally.org",
+    "ssl_auto_renew": true,
+    "ssl_email": "balinder.walia@gmail.com",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false
+}
