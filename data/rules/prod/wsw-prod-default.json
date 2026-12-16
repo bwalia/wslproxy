@@ -103,6 +103,17 @@
         "host:workstationai.ch",
         "host:int.workstationai.ch",
         "host:test.workstationai.ch",
-        "host:acc.workstationai.ch"
+        "host:acc.workstationai.ch",
+        "host:www.workstationai.com.au",
+        "host:workstationai.com.au",
+        "host:int.workstationai.com.au",
+        "host:test.workstationai.com.au",
+        "host:acc.workstationai.com.au",
+        "host:www.workstationai.au",
+        "host:workstationai.au",
+        "host:int-shop.workstationai.com.au",
+        "host:test-shop.workstationai.com.au",
+        "host:www.workstation.be",
+        "host:workstation.be"
     ]
 }

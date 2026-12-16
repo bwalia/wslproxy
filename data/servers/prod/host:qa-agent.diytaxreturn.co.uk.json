@@ -3,7 +3,7 @@
     "config": "c2VydmVyIHsKICAgICAgbGlzdGVuIDgwOwogICAgICBzZXJ2ZXJfbmFtZSBxYS1hZ2VudC5kaXl0YXhyZXR1cm4uY28udWs7CiAgICAgIHJvb3QgL3Zhci93d3cvaHRtbDsKICAgICAgaW5kZXggaW5kZXguaHRtbDsKICAgICAgYWNjZXNzX2xvZyBsb2dzL3FhLWFnZW50LmRpeXRheHJldHVybi5jby51ay5hY2Nlc3MubG9nOwogICAgICBlcnJvcl9sb2cgbG9ncy9xYS1hZ2VudC5kaXl0YXhyZXR1cm4uY28udWsuZXJyb3IubG9nOwogfQo=",
     "config_status": true,
     "custom_headers": {},
-    "dns_cname_target": "lon1.pop0.uk",
+    "dns_cname_target": "edge.pop0.uk",
     "dns_record_type": "CNAME",
     "error_log": "logs/qa-agent.diytaxreturn.co.uk.error.log",
     "id": "host:qa-agent.diytaxreturn.co.uk",

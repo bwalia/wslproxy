@@ -15,29 +15,28 @@
             "listen": "80"
         }
     ],
-    "match_cases": [
-        {
-            "condition": "and",
-            "statement": "wsw-alias-root-workstation-be"
-        }
-    ],
+    "match_cases": {},
     "pop_ids": [
         "lon1",
         "pop0"
     ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
-    "proxy_server_name": "workstation-website.s3-website.eu-west-2.amazonaws.com",
+    "proxy_timeouts": {
+        "connect_timeout": "600",
+        "read_timeout": "600",
+        "send_timeout": "600"
+    },
     "rate_limit_enabled": false,
     "root": "/var/www/html",
-    "rules": "wsw-alias-to-www",
+    "rules": "wsw-prod-default",
     "server_name": "www.workstation.be",
     "ssl_auto_renew": true,
     "ssl_email": "balinder.walia@gmail.com",
     "ssl_enabled": true,
     "ssl_force_https": true,
     "ssl_staging": false,
-    "updated_at": 1795599219,
+    "updated_at": 1797128472,
     "varnish_enabled": false,
     "waf_enabled": false
 }
