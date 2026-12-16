@@ -4,9 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="WSLProxy Geographic Traffic Distribution — Top Countries and world map on the admin dashboard, powered by IP2Location on the OpenResty hot path." />
+  <meta property="article:tag" content="dashboard" />
+  <meta property="article:tag" content="analytics" />
+  <meta property="article:tag" content="traffic" />
   <meta property="og:title" content="Geographic Traffic Distribution by country — WSLProxy" />
   <meta property="og:image" content="https://wslproxy.org/images/geographic-traffic-distribution-dashboard.jpg" />
   <title>Geographic Traffic Distribution by country — WSLProxy</title>
+  <meta property="article:published_time" content="2026-09-14" />
   <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0c1421" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
@@ -16,6 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/site.css" />
+  <!-- blog-assets:start --><link rel="stylesheet" href="/blog/assets/blog-sidebar.css" /><!-- blog-assets:end -->
 </head>
 <body>
   <header class="nav">
@@ -59,6 +64,7 @@
     </div>
   </header>
 
+  <!-- blog-layout:start --><div class="blog-layout"><!-- blog-layout:end -->
   <article class="blog-article">
     <div class="wrap wrap--read">
       <p class="kicker">Feature deep dive</p>
@@ -67,6 +73,22 @@
         See where clients hit your edge — Top Countries ranked by request volume and a live world map — without leaving the WSL Proxy admin dashboard.
       </p>
       <p class="meta">2-minute feature video · Dashboard Overview · IP2Location on the OpenResty hot path</p>
+      <!-- blog-date:start --><p class="post-date">Published <time datetime="2026-09-14">14 Sep 2026</time></p><!-- blog-date:end -->
+      <!-- blog-toc:start -->
+      <details class="toc-mobile">
+        <summary>On this page</summary>
+        <nav class="toc-nav" aria-label="On this page (mobile)">
+        <ul>
+          <li class="toc-l2"><a href="#why-geo-traffic-belongs-in-the-control-plane">Why geo traffic belongs in the control plane</a></li>
+          <li class="toc-l2"><a href="#what-the-dashboard-shows">What the dashboard shows</a></li>
+          <li class="toc-l2"><a href="#how-it-works-on-the-hot-path">How it works on the hot path</a></li>
+          <li class="toc-l2"><a href="#platform-features-this-sits-beside">Platform features this sits beside</a></li>
+          <li class="toc-l2"><a href="#operate-it-in-production">Operate it in production</a></li>
+          <li class="toc-l2"><a href="#try-it">Try it</a></li>
+        </ul>
+        </nav>
+      </details>
+      <!-- blog-toc:end -->
 
       <figure class="hero-shot">
         <img
@@ -90,7 +112,7 @@
       </div>
       <p><a href="https://youtu.be/4G_YPYj3J3k">Watch on YouTube</a> · <a href="https://youtu.be/7NJulclG5sQ">Full product intro (20 min)</a></p>
 
-      <h2>Why geo traffic belongs in the control plane</h2>
+      <h2 id="why-geo-traffic-belongs-in-the-control-plane">Why geo traffic belongs in the control plane</h2>
       <p>
         Edge operators already know <em>how much</em> traffic they serve. The harder question is <em>from where</em>.
         Country-level demand drives WAF geo rules, capacity planning, CDN POP placement, and abuse response.
@@ -101,7 +123,7 @@
         requests, bandwidth, errors, success rate — so geo context stays inside the gateway control plane.
       </p>
 
-      <h2>What the dashboard shows</h2>
+      <h2 id="what-the-dashboard-shows">What the dashboard shows</h2>
       <div class="features">
         <div>
           <strong>Top Countries</strong>
@@ -128,7 +150,7 @@
         <figcaption>Same production dashboard view used in the 2-minute walkthrough.</figcaption>
       </figure>
 
-      <h2>How it works on the hot path</h2>
+      <h2 id="how-it-works-on-the-hot-path">How it works on the hot path</h2>
       <ol>
         <li><strong>Client IP</strong> — typically <code>ngx.var.remote_addr</code> (respect real-IP / trusted proxy config when behind Cloudflare or another edge).</li>
         <li><strong>IP2Location</strong> — <code>geo_lookup</code> / <code>log_handler</code> open the binary DB from <code>settings.ip2location_path</code> (with on-disk fallbacks to the ansible install path under OpenResty).</li>
@@ -142,7 +164,7 @@
         point <code>ip2location_path</code> at the real BIN (or keep the <code>/tmp</code> symlink ansible now maintains).
       </div>
 
-      <h2>Platform features this sits beside</h2>
+      <h2 id="platform-features-this-sits-beside">Platform features this sits beside</h2>
       <p>Geographic Traffic Distribution is one slice of the same live-config edge platform:</p>
       <ul>
         <li><strong>Dynamic routing</strong> — path / IP / country / JWT / S3 / cookie match without nginx reloads for rules</li>
@@ -153,7 +175,7 @@
         <li><strong>Control plane</strong> — Admin UI, Swagger REST, MCP, <code>wslproxy-cli</code></li>
       </ul>
 
-      <h2>Operate it in production</h2>
+      <h2 id="operate-it-in-production">Operate it in production</h2>
       <ul>
         <li>Keep the IP2Location BIN installed (ansible <code>cdn-dependencies</code> → <code>/usr/local/openresty/nginx/…</code>).</li>
         <li>Ensure Vault/SOPS <code>settings.json</code> does not point at a deleted <code>/tmp</code> path after install.</li>
@@ -161,7 +183,7 @@
         <li>For fleet charts, scrape <code>job=wslproxy-edges</code> into the obs Prometheus that powers Grafana.</li>
       </ul>
 
-      <h2>Try it</h2>
+      <h2 id="try-it">Try it</h2>
       <pre>https://wslproxy.org
 https://youtu.be/4G_YPYj3J3k
 https://github.com/bwalia/wslproxy</pre>
@@ -171,6 +193,65 @@ https://github.com/bwalia/wslproxy</pre>
       </p>
     </div>
   </article>
+  <!-- blog-sidebar:start -->
+    <aside class="blog-sidebar" aria-label="Blog sidebar">
+      <section class="sb-section sb-toc">
+        <h2 class="sb-title" id="sb-toc-title">On this page</h2>
+        <nav class="toc-nav" aria-labelledby="sb-toc-title">
+        <ul>
+          <li class="toc-l2"><a href="#why-geo-traffic-belongs-in-the-control-plane">Why geo traffic belongs in the control plane</a></li>
+          <li class="toc-l2"><a href="#what-the-dashboard-shows">What the dashboard shows</a></li>
+          <li class="toc-l2"><a href="#how-it-works-on-the-hot-path">How it works on the hot path</a></li>
+          <li class="toc-l2"><a href="#platform-features-this-sits-beside">Platform features this sits beside</a></li>
+          <li class="toc-l2"><a href="#operate-it-in-production">Operate it in production</a></li>
+          <li class="toc-l2"><a href="#try-it">Try it</a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-archive" data-weeks='{"2026-10-26":2,"2026-09-14":1}' data-months='{"2026-10":2,"2026-09":1}' data-archive-base="/blog/archive/" data-index-suffix="">
+        <h2 class="sb-title" id="sb-archive-title">Blog archive</h2>
+        <nav aria-labelledby="sb-archive-title">
+        <!-- period:start --><div class="sb-periods">
+          <span class="sb-period sb-this-week"><span class="sb-label">Week of 14 Dec 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+          <span class="sb-period sb-this-month"><span class="sb-label">December 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+        </div><!-- period:end -->
+        <ul class="sb-years">
+          <li class="sb-year">
+            <div class="sb-year-row">
+              <button type="button" class="sb-toggle" aria-expanded="true" aria-controls="sb-year-2026" aria-label="Show months in 2026"><span aria-hidden="true">&#9656;</span></button>
+              <a href="/blog/archive/2026/"><span class="sb-label">2026</span><span class="sb-count" aria-label="3 posts in 2026">3</span></a>
+            </div>
+            <ul class="sb-months" id="sb-year-2026">
+              <li><a href="/blog/archive/2026/10/"><span class="sb-label">October</span><span class="sb-count" aria-label="2 posts in October 2026">2</span></a></li>
+              <li><a href="/blog/archive/2026/09/" aria-current="true"><span class="sb-label">September</span><span class="sb-count" aria-label="1 post in September 2026">1</span></a></li>
+            </ul>
+          </li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-weeks">
+        <h2 class="sb-title" id="sb-weeks-title">Recent weeks</h2>
+        <nav aria-labelledby="sb-weeks-title">
+        <ul>
+          <li><a href="/blog/archive/week/2026-10-26/"><span class="sb-label">Week of 26 Oct 2026</span><span class="sb-count" aria-label="2 posts">2</span></a></li>
+          <li><a href="/blog/archive/week/2026-09-14/"><span class="sb-label">Week of 14 Sep 2026</span><span class="sb-count" aria-label="1 post">1</span></a></li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-full">
+        <a class="sb-full-link" href="/blog/archive/">View full archive <span aria-hidden="true">&rarr;</span></a>
+      </section>
+      <section class="sb-section sb-related">
+        <h2 class="sb-title" id="sb-related-title">Related links</h2>
+        <nav aria-labelledby="sb-related-title">
+        <ul>
+          <li class="sb-page"><a href="/#features">WSLProxy features</a><span class="sb-sub">What the gateway and admin dashboard do</span></li>
+          <li class="sb-page"><a href="/#pipeline">How traffic moves through WSLProxy</a><span class="sb-sub">DNS, edge, rules and origin, step by step</span></li>
+        </ul>
+        </nav>
+      </section>
+    </aside>
+  </div><!-- blog-sidebar:end -->
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
@@ -190,5 +271,6 @@ https://github.com/bwalia/wslproxy</pre>
       WSLProxyTheme.bind();
     }
   </script>
+  <!-- blog-script:start --><script src="/blog/assets/blog-sidebar.js" defer></script><!-- blog-script:end -->
 </body>
 </html>

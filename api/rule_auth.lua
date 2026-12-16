@@ -35,6 +35,10 @@ local function sha256_hex(data)
     return str.to_hex(hash:final())
 end
 
+-- Shared with ai_analyze.lua's SigV4 signer.
+M.hmac_sha256 = hmac_sha256
+M.sha256_hex = sha256_hex
+
 local function to_hex(s)
     return (s:gsub('.', function(c)
         return string.format('%02x', string.byte(c))

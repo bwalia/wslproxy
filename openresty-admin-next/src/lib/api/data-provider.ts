@@ -615,11 +615,15 @@ export const dataProvider: DataProvider = {
       (r) => r ?? { data: [] as BackendHealthDetail[], total: 0 },
     ),
 
+  // The model can take a minute or two; the backend gives up after 120s
+  // without data from AWS (api/ai_analyze.lua TIMEOUTS).
   analyzeWithAI: (request: AIAnalysisRequest) =>
-    apiFetch<SingleResult<AIAnalysisResponse>>(`/ai/analyze`, {
-      method: "POST",
-      body: JSON.stringify(request),
-    }).then((r) => r ?? { data: { analysis: "Analysis unavailable", root_causes: [], recommendations: [] } }),
+    apiFetch<SingleResult<AIAnalysisResponse>>(
+      `/ai/analyze`,
+      { method: "POST", body: JSON.stringify(request) },
+      undefined,
+      180_000,
+    ).then((r) => r ?? { data: { analysis: "Analysis unavailable", root_causes: [], recommendations: [] } }),
 
   getAIModels: () =>
     apiFetch<

@@ -144,6 +144,7 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: RequestInit = {},
   signal?: AbortSignal,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
   const url = path.startsWith("http")
     ? path
@@ -154,10 +155,7 @@ export async function apiFetch<T = unknown>(
     ...((options.headers as Record<string, string>) ?? {}),
   };
 
-  const { signal: timedSignal, cleanup } = withTimeout(
-    signal,
-    DEFAULT_TIMEOUT_MS,
-  );
+  const { signal: timedSignal, cleanup } = withTimeout(signal, timeoutMs);
 
   let res: Response;
   try {

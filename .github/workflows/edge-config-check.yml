@@ -32,6 +32,8 @@ on:
       - "api/cache_handler.lua"
       - "test/rules/test_cache_*.lua"
       - "test/edge_proxy/**"
+      - "test/rules/test_auto_ssl_renewal_schedule.lua"
+      - "api/resty/**"
       - ".github/workflows/edge-config-check.yml"
   push:
     branches: [main]
@@ -64,7 +66,13 @@ jobs:
         run: |
           shellcheck scripts/check-edge-nginx-render.sh infra/edge-reload/wslproxy-reload \
             infra/edge-sync/wslproxy-edge-sync test/edge_reload/test_wslproxy_reload.sh \
-            test/memory/heap/run.sh test/edge_proxy/run.sh
+            test/memory/heap/run.sh test/edge_proxy/run.sh \
+            infra/edge-sync/wslproxy-edge-export infra/edge-sync/test-cert-sync.sh
+
+      - name: wslproxy-cert-sync tests (only newer, valid, matching certificates)
+        run: |
+          python3 -m py_compile infra/edge-sync/wslproxy-cert-sync
+          bash infra/edge-sync/test-cert-sync.sh
 
       - name: Edge proxy in Docker (big response headers, cached compression)
         run: test/edge_proxy/run.sh
@@ -78,6 +86,7 @@ jobs:
           for t in test/memory/test_*.lua test/rules/test_ip_cidr.lua \
                    test/rules/test_rule_matcher_cidr.lua \
                    test/rules/test_cache_response_forbids.lua \
-                   test/rules/test_cache_encoding_variants.lua; do
+                   test/rules/test_cache_encoding_variants.lua \
+                   test/rules/test_auto_ssl_renewal_schedule.lua; do
             echo "== $t"; luajit "$t"
           done

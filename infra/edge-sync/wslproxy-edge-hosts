@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs on lon1 as the forced command of cloud001's edge-cert-check key in
+# /root/.ssh/authorized_keys:
+#   from="72.62.211.28",command="/usr/local/sbin/wslproxy-edge-hosts",restrict ssh-ed25519 ... edge-cert-check@cloud001
+# Prints the hosts this edge holds a certificate for, one per line, and
+# nothing else: no certificates, keys or config. edge-cert-check then
+# handshakes with every one of them on lon1 and lon2 and reports what a
+# visitor would get. The names are public anyway (Certificate Transparency).
+set -eu
+cd /opt/nginx/data/ssl-certs/storage/file
+find . -mindepth 1 -maxdepth 1 -type f -name '*%3Alatest' \
+  | sed -n 's#^\./\([a-z0-9][a-z0-9.-]*\)%3Alatest$#\1#p' | sort

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="All 3 posts, newest first. Filter by year or month." />
+  <meta property="og:title" content="Blog archive — WSLProxy" />
+  <title>Blog archive — WSLProxy</title>
+  <link rel="canonical" href="https://wslproxy.org/blog/archive/" />
+  <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0c1421" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script src="/js/theme.js"></script>
+  <link rel="icon" href="/images/logo-color.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/site.css" />
+  <!-- blog-assets:start --><link rel="stylesheet" href="/blog/assets/blog-sidebar.css" /><!-- blog-assets:end -->
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="wslproxyLogoGradVpn" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                <stop stop-color="var(--signal)"/>
+                <stop offset="1" stop-color="var(--brass-dim)"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 4L6 12v12c0 11 8 21 18 24 10-3 18-13 18-24V12L24 4z" fill="url(#wslproxyLogoGradVpn)" />
+            <circle cx="24" cy="18" r="3" fill="white" />
+            <circle cx="16" cy="28" r="2.5" fill="white" opacity="0.9" />
+            <circle cx="32" cy="28" r="2.5" fill="white" opacity="0.9" />
+            <circle cx="24" cy="36" r="2" fill="white" opacity="0.8" />
+            <path d="M24 21v5M18 27l4-4M30 27l-4-4M24 33v-3" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+          </svg>
+        </span>
+        <span>WSL<span class="brand-accent">Proxy</span></span>
+      </a>
+      <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-menu">Menu</button>
+      <nav class="nav-links" id="nav-menu">
+        <a href="/">Home</a>
+        <a href="/blog/">Blog</a>
+        <a href="/swagger/">API</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <a class="nav-cta" href="https://github.com/bwalia/wslproxy">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- blog-layout:start --><div class="blog-layout"><!-- blog-layout:end -->
+  <main class="blog-archive-main" id="main">
+    <div class="wrap">
+      <nav class="ar-crumbs" aria-label="Breadcrumb"><a href="/blog/archive/">Blog</a> <span aria-hidden="true">/</span> <a href="/blog/archive/">Archive</a></nav>
+      <h1>Blog archive</h1>
+      <p class="ar-intro">All 3 posts, newest first. Filter by year or month.</p>
+      <div class="ar-filter"><span class="ar-filter-label" id="ar-year-label">Year</span><nav class="ar-chips" aria-labelledby="ar-year-label">
+            <a class="ar-chip" href="/blog/archive/" aria-current="page">All <span class="sb-count" aria-label="3 posts">3</span></a>
+            <a class="ar-chip" href="/blog/archive/2026/">2026 <span class="sb-count" aria-label="3 posts">3</span></a>
+          </nav></div>
+      
+      <ul class="ar-list">
+          <li class="ar-item">
+            <a class="ar-item-title" href="/blog/publishing-on-wslproxy-org.html">How to set up and publish a post on wslproxy.org</a>
+            <div class="ar-item-meta"><time datetime="2026-10-28">28 Oct 2026</time><span class="ar-tag">Tech note</span><span class="ar-tag">Site ops</span><span class="ar-tag">github pages</span></div>
+            <p>Tech note: add a blog post or landing page to wslproxy.org, preview it locally, and publish it with the GitHub Pages workflow.</p>
+          </li>
+          <li class="ar-item">
+            <a class="ar-item-title" href="/blog/vpn-only-hosts.html">Lock pre-prod hosts to your VPN with one field</a>
+            <div class="ar-item-meta"><time datetime="2026-10-28">28 Oct 2026</time><span class="ar-tag">How-to</span><span class="ar-tag">Zero Trust edge</span><span class="ar-tag">access control</span><span class="ar-tag">zero trust</span></div>
+            <p>Make int/test hostnames VPN-only with a WSLProxy access profile: one field on the host, generated allow/deny rules, fail-closed, no nginx reload.</p>
+          </li>
+          <li class="ar-item">
+            <a class="ar-item-title" href="/blog/geographic-traffic-distribution.html">Geographic Traffic Distribution by country</a>
+            <div class="ar-item-meta"><time datetime="2026-09-14">14 Sep 2026</time><span class="ar-tag">Feature deep dive</span><span class="ar-tag">dashboard</span><span class="ar-tag">analytics</span><span class="ar-tag">traffic</span></div>
+            <p>WSLProxy Geographic Traffic Distribution — Top Countries and world map on the admin dashboard, powered by IP2Location on the OpenResty hot path.</p>
+          </li>
+      </ul>
+      
+    </div>
+  </main>
+  <!-- blog-sidebar:start -->
+    <aside class="blog-sidebar" aria-label="Blog sidebar">
+      <section class="sb-section sb-archive" data-weeks='{"2026-10-26":2,"2026-09-14":1}' data-months='{"2026-10":2,"2026-09":1}' data-archive-base="/blog/archive/" data-index-suffix="">
+        <h2 class="sb-title" id="sb-archive-title">Blog archive</h2>
+        <nav aria-labelledby="sb-archive-title">
+        <!-- period:start --><div class="sb-periods">
+          <span class="sb-period sb-this-week"><span class="sb-label">Week of 14 Dec 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+          <span class="sb-period sb-this-month"><span class="sb-label">December 2026</span><span class="sb-count" aria-label="0 posts">0</span></span>
+        </div><!-- period:end -->
+        <ul class="sb-years">
+          <li class="sb-year">
+            <div class="sb-year-row">
+              <button type="button" class="sb-toggle" aria-expanded="true" aria-controls="sb-year-2026" aria-label="Show months in 2026"><span aria-hidden="true">&#9656;</span></button>
+              <a href="/blog/archive/2026/"><span class="sb-label">2026</span><span class="sb-count" aria-label="3 posts in 2026">3</span></a>
+            </div>
+            <ul class="sb-months" id="sb-year-2026">
+              <li><a href="/blog/archive/2026/10/"><span class="sb-label">October</span><span class="sb-count" aria-label="2 posts in October 2026">2</span></a></li>
+              <li><a href="/blog/archive/2026/09/"><span class="sb-label">September</span><span class="sb-count" aria-label="1 post in September 2026">1</span></a></li>
+            </ul>
+          </li>
+        </ul>
+        </nav>
+      </section>
+      <section class="sb-section sb-weeks">
+        <h2 class="sb-title" id="sb-weeks-title">Recent weeks</h2>
+        <nav aria-labelledby="sb-weeks-title">
+        <ul>
+          <li><a href="/blog/archive/week/2026-10-26/"><span class="sb-label">Week of 26 Oct 2026</span><span class="sb-count" aria-label="2 posts">2</span></a></li>
+          <li><a href="/blog/archive/week/2026-09-14/"><span class="sb-label">Week of 14 Sep 2026</span><span class="sb-count" aria-label="1 post">1</span></a></li>
+        </ul>
+        </nav>
+      </section>
+    </aside>
+  </div><!-- blog-sidebar:end -->
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>© Workstation Solutions Limited</div>
+      <div class="footer-sponsor">Sponsored by <a href="https://www.workstation.co.uk/en">Workstation</a></div>
+      <div class="footer-links">
+        <a href="/blog/">Blog</a>
+        <a href="/">Home</a>
+        <a href="https://github.com/bwalia/wslproxy">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    if (window.WSLProxyTheme) {
+      WSLProxyTheme.bindNav();
+      WSLProxyTheme.bind();
+    }
+  </script>
+  <!-- blog-script:start --><script src="/blog/assets/blog-sidebar.js" defer></script><!-- blog-script:end -->
+</body>
+</html>

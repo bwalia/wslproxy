@@ -11,7 +11,7 @@ import ProfileSwitcher from "./ProfileSwitcher";
 import SyncButton from "./SyncButton";
 import StorageSelector from "./StorageSelector";
 import ApiHealthIndicator from "./ApiHealthIndicator";
-import OllamaHealthIndicator from "./OllamaHealthIndicator";
+import AiHealthIndicator from "./AiHealthIndicator";
 
 interface AppBarProps {
   sidebarCollapsed: boolean;
@@ -44,12 +44,12 @@ export default function AppBar({ sidebarCollapsed }: AppBarProps) {
 
       {/* Right side actions */}
       <div className="flex items-center gap-2">
-        {/* API + Ollama health pills — first slots on the right so
+        {/* API + AI health pills — first slots on the right so
             operators have a constant peripheral signal that the
             backend and AI endpoint are reachable without digging into
             console errors or the AI Insights panel. */}
         <ApiHealthIndicator />
-        <OllamaHealthIndicator />
+        <AiHealthIndicator />
 
         {/* Storage backend selector — shown for all deploys since the
             setting is global.  Matches legacy StorageButton. */}
