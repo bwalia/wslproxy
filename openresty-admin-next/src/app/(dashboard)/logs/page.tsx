@@ -335,6 +335,8 @@ export default function LogsPage() {
     setActiveTab("ai");
   }, []);
 
+  const handleClearSelection = useCallback(() => setSelectedLogs([]), []);
+
   const handleInspect = useCallback((log: AccessLogEntry) => {
     setInspectedLog(log);
   }, []);
@@ -427,7 +429,7 @@ export default function LogsPage() {
         {activeTab === "ai" && (
           <AIAnalysisPanel
             selectedLogs={selectedLogs}
-            visible={true}
+            onClearSelection={handleClearSelection}
             onClose={() => setActiveTab("access")}
           />
         )}

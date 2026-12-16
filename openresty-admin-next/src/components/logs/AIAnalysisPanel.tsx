@@ -10,35 +10,27 @@ import {
   ChevronUp,
   Copy,
   RefreshCw,
-  Send,
-  Loader2,
   Lightbulb,
   Bug,
-  Shield,
-  Zap,
-  MessageSquare,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
-import { useDataProvider } from "@/hooks/useResource";
+import { useDataProvider, useList } from "@/hooks/useResource";
 import type { AccessLogEntry, AIAnalysisResponse, ErrorLogEntry } from "@/types";
 
 // ── Types ────────────────────────────────────────────────────────────────
 
 interface AIAnalysisPanelProps {
+  /** Rows picked with "AI Analyze" elsewhere on the page; analysed instead of the log files. */
   selectedLogs: (AccessLogEntry | ErrorLogEntry)[];
-  visible: boolean;
+  onClearSelection: () => void;
   onClose: () => void;
 }
 
-interface ChatMessage {
-  role: "user" | "assistant" | "system";
-  content: string;
-  timestamp: Date;
-}
+type LogType = "error" | "access";
 
 // ── Severity styling ────────────────────────────────────────────────────
 
@@ -49,13 +41,9 @@ const SEVERITY_CONFIG: Record<string, { icon: React.ElementType; bg: string; tex
   low: { icon: CheckCircle2, bg: "bg-green-50 dark:bg-green-900/20", text: "text-green-700 dark:text-green-300", border: "border-green-200 dark:border-green-800" },
 };
 
-// ── Quick prompts ───────────────────────────────────────────────────────
-
-const QUICK_PROMPTS = [
-  { label: "Root cause analysis", icon: Bug, prompt: "Analyze these logs and identify the root cause of any errors or issues. Be specific about what's failing and why." },
-  { label: "Performance issues", icon: Zap, prompt: "Identify any performance bottlenecks in these logs. Look at latency patterns, slow requests, and upstream response times." },
-  { label: "Security concerns", icon: Shield, prompt: "Review these logs for security concerns: suspicious IPs, unusual patterns, potential attacks, WAF triggers, or unauthorized access attempts." },
-  { label: "Fix suggestions", icon: Lightbulb, prompt: "Based on these logs, suggest specific fixes or configuration changes to resolve the issues. Include nginx/openresty config snippets where helpful." },
+const LOG_TYPES: { id: LogType; label: string; hint: string }[] = [
+  { id: "error", label: "Error logs", hint: "Warnings and errors from the gateway" },
+  { id: "access", label: "Access logs", hint: "Requests, status codes and latency" },
 ];
 
 // ── Analysis result card ────────────────────────────────────────────────
@@ -87,8 +75,8 @@ const AnalysisResult = React.memo(function AnalysisResult({
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center justify-between px-4 py-3"
       >
-        <div className="flex items-center gap-2">
-          <SevIcon className={cn("h-5 w-5", config.text)} />
+        <div className="flex min-w-0 items-center gap-2">
+          <SevIcon className={cn("h-5 w-5 shrink-0", config.text)} />
           <span className={cn("font-semibold text-sm", config.text)}>
             AI Analysis
           </span>
@@ -98,6 +86,11 @@ const AnalysisResult = React.memo(function AnalysisResult({
           >
             {severity.toUpperCase()}
           </Badge>
+          {result.source && (
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {result.source}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -105,6 +98,7 @@ const AnalysisResult = React.memo(function AnalysisResult({
             onClick={(e) => { e.stopPropagation(); copyToClipboard(); }}
             className="rounded p-1 hover:bg-white/50 dark:hover:bg-slate-800/50"
             title="Copy analysis"
+            aria-label="Copy analysis"
           >
             <Copy className="h-3.5 w-3.5 text-slate-500" />
           </button>
@@ -115,14 +109,10 @@ const AnalysisResult = React.memo(function AnalysisResult({
       {/* Body */}
       {expanded && (
         <div className="border-t border-inherit px-4 pb-4 pt-3 space-y-4">
-          {/* Analysis text */}
-          <div className="prose prose-sm dark:prose-invert max-w-none">
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
-              {result.analysis}
-            </p>
-          </div>
+          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+            {result.analysis}
+          </p>
 
-          {/* Root causes */}
           {result.root_causes && result.root_causes.length > 0 && (
             <div>
               <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -139,7 +129,6 @@ const AnalysisResult = React.memo(function AnalysisResult({
             </div>
           )}
 
-          {/* Recommendations */}
           {result.recommendations && result.recommendations.length > 0 && (
             <div>
               <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -156,7 +145,6 @@ const AnalysisResult = React.memo(function AnalysisResult({
             </div>
           )}
 
-          {/* Related patterns */}
           {result.related_patterns && result.related_patterns.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {result.related_patterns.map((pattern, i) => (
@@ -174,88 +162,51 @@ const AnalysisResult = React.memo(function AnalysisResult({
 
 const AIAnalysisPanel: React.FC<AIAnalysisPanelProps> = ({
   selectedLogs,
-  visible,
+  onClearSelection,
   onClose,
 }) => {
   const dp = useDataProvider();
+  const [logType, setLogType] = useState<LogType>("error");
+  const [domain, setDomain] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<AIAnalysisResponse[]>([]);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatMode, setChatMode] = useState(false);
-  const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+  const [ai, setAi] = useState<{ ready: boolean; model?: string; error?: string } | null>(null);
 
-  // Check AI availability
+  // Domain suggestions come from the configured servers.
+  const { data: servers } = useList<{ server_name?: string }>("servers", {
+    pagination: { page: 1, perPage: 1000 },
+  });
+
   useEffect(() => {
     dp.getAIModels()
-      .then((r) => setAiAvailable(r.data.models.length > 0))
-      .catch(() => setAiAvailable(false));
+      .then((r) => setAi({ ready: r.data.healthy === true, model: r.data.default, error: r.data.error }))
+      .catch(() => setAi({ ready: false, error: "Could not check the AI configuration" }));
   }, [dp]);
 
-  const runAnalysis = useCallback(async (customPrompt?: string) => {
-    if (selectedLogs.length === 0) return;
+  const usingSelection = selectedLogs.length > 0;
+  const trimmedDomain = domain.trim().toLowerCase();
+
+  const runAnalysis = useCallback(async () => {
     setAnalyzing(true);
+    setError(null);
     try {
-      const res = await dp.analyzeWithAI({
-        logs: selectedLogs,
-        question: customPrompt || "Analyze these logs for issues, errors, and anomalies. Provide root cause analysis and fix recommendations.",
-        context: `Ingress controller logs from WSLProxy (OpenResty-based). Total: ${selectedLogs.length} entries.`,
-      });
+      const res = await dp.analyzeWithAI(
+        usingSelection
+          ? { logs: selectedLogs }
+          : { log_type: logType, domain: trimmedDomain || undefined },
+      );
       setResults((prev) => [res.data, ...prev]);
-
-      if (chatMode) {
-        setChatMessages((prev) => [
-          ...prev,
-          { role: "user", content: customPrompt || "Analyze selected logs", timestamp: new Date() },
-          { role: "assistant", content: res.data.analysis, timestamp: new Date() },
-        ]);
-      }
-    } catch {
-      setResults((prev) => [{
-        analysis: "Failed to reach the AI service. Make sure your local LLM (Ollama) is running on the configured endpoint.",
-        severity: "medium",
-        root_causes: ["AI service unreachable — check if Ollama is running: `ollama serve`"],
-        recommendations: [
-          "Start Ollama: `ollama serve`",
-          "Pull a model: `ollama pull llama3.2`",
-          "Verify endpoint in WSLProxy settings",
-        ],
-      }, ...prev]);
+    } catch (err) {
+      setError((err as Error).message || "Analysis failed");
     } finally {
       setAnalyzing(false);
     }
-  }, [selectedLogs, dp, chatMode]);
+  }, [dp, usingSelection, selectedLogs, logType, trimmedDomain]);
 
-  const handleChat = useCallback(async () => {
-    if (!chatInput.trim() || analyzing) return;
-    const question = chatInput.trim();
-    setChatInput("");
-    setChatMessages((prev) => [
-      ...prev,
-      { role: "user", content: question, timestamp: new Date() },
-    ]);
-    setAnalyzing(true);
-    try {
-      const res = await dp.analyzeWithAI({
-        logs: selectedLogs,
-        question,
-        context: `Follow-up question about ${selectedLogs.length} ingress controller log entries.`,
-      });
-      setChatMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: res.data.analysis, timestamp: new Date() },
-      ]);
-    } catch {
-      setChatMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "Failed to get AI response. Is Ollama running?", timestamp: new Date() },
-      ]);
-    } finally {
-      setAnalyzing(false);
-    }
-  }, [chatInput, analyzing, selectedLogs, dp]);
-
-  if (!visible) return null;
+  const buttonLabel = usingSelection
+    ? `Analyze ${selectedLogs.length} selected ${selectedLogs.length === 1 ? "entry" : "entries"}`
+    : `Analyze ${logType} logs${trimmedDomain ? ` for ${trimmedDomain}` : ""}`;
 
   return (
     <div className="space-y-4">
@@ -268,33 +219,25 @@ const AIAnalysisPanel: React.FC<AIAnalysisPanelProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  AI Troubleshooting Assistant
+                  AI Log Analysis
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Powered by local LLM (Ollama) &middot; {selectedLogs.length} logs selected
+                  Claude on AWS Bedrock{ai?.model ? ` · ${ai.model}` : ""}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {aiAvailable !== null && (
-                <Badge variant={aiAvailable ? "success" : "warning"} size="sm">
-                  {aiAvailable ? "AI Connected" : "AI Offline"}
+              {ai && (
+                <Badge variant={ai.ready ? "success" : "warning"} size="sm">
+                  {ai.ready ? "AI Ready" : "AI Not Configured"}
                 </Badge>
               )}
               <button
                 type="button"
-                onClick={() => setChatMode(!chatMode)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  chatMode
-                    ? "bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800",
-                )}
+                onClick={onClose}
+                aria-label="Close AI analysis"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <MessageSquare className="mr-1 inline h-3.5 w-3.5" />
-                Chat Mode
-              </button>
-              <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -302,111 +245,96 @@ const AIAnalysisPanel: React.FC<AIAnalysisPanelProps> = ({
         </Card.Header>
 
         <Card.Body className="space-y-4">
-          {/* Quick action prompts */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {QUICK_PROMPTS.map((qp) => {
-              const Icon = qp.icon;
-              return (
-                <button
-                  key={qp.label}
-                  type="button"
-                  disabled={analyzing || selectedLogs.length === 0}
-                  onClick={() => runAnalysis(qp.prompt)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-left text-sm font-medium transition-all",
-                    "hover:border-primary-300 hover:bg-primary-50 hover:shadow-sm dark:border-slate-700 dark:hover:border-primary-700 dark:hover:bg-primary-900/20",
-                    "disabled:opacity-50 disabled:cursor-not-allowed",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400" />
-                  <span className="text-slate-700 dark:text-slate-300">{qp.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Main analyze button */}
-          {!chatMode && (
-            <div className="flex items-center gap-3">
-              <Button
-                variant="primary"
-                icon={analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                loading={analyzing}
-                disabled={selectedLogs.length === 0}
-                onClick={() => runAnalysis()}
-              >
-                {analyzing ? "Analyzing..." : `Analyze ${selectedLogs.length} Log Entries`}
-              </Button>
-              {results.length > 0 && (
-                <Button variant="ghost" size="sm" icon={<RefreshCw className="h-4 w-4" />} onClick={() => setResults([])}>
-                  Clear Results
-                </Button>
-              )}
-            </div>
+          {ai && !ai.ready && ai.error && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              {ai.error}
+            </p>
           )}
 
-          {/* Chat mode */}
-          {chatMode && (
-            <div className="space-y-3">
-              <div className="max-h-80 space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-                {chatMessages.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-slate-600 dark:text-slate-400">
-                    Ask questions about the selected logs. The AI will analyze them in context.
-                  </p>
-                ) : (
-                  chatMessages.map((msg, i) => (
-                    <div
-                      key={i}
+          {usingSelection ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+              <span>
+                Analysing the {selectedLogs.length} log {selectedLogs.length === 1 ? "entry" : "entries"} you selected.
+              </span>
+              <Button variant="ghost" size="sm" onClick={onClearSelection}>
+                Analyse log files instead
+              </Button>
+            </div>
+          ) : (
+            <>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Which logs do you want to analyse?
+                </legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {LOG_TYPES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={logType === t.id}
+                      onClick={() => setLogType(t.id)}
                       className={cn(
-                        "flex gap-2",
-                        msg.role === "user" ? "justify-end" : "justify-start",
+                        "rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        logType === t.id
+                          ? "border-primary-400 bg-primary-50 dark:border-primary-600 dark:bg-primary-900/20"
+                          : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600",
                       )}
                     >
-                      <div
-                        className={cn(
-                          "max-w-[80%] rounded-lg px-3 py-2 text-sm",
-                          msg.role === "user"
-                            ? "bg-primary-600 text-white"
-                            : "bg-white text-slate-700 shadow-sm dark:bg-slate-800 dark:text-slate-200",
-                        )}
-                      >
-                        <p className="whitespace-pre-wrap">{msg.content}</p>
-                        <p className={cn("mt-1 text-xs", msg.role === "user" ? "text-primary-200" : "text-slate-400")}>
-                          {msg.timestamp.toLocaleTimeString()}
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                )}
-                {analyzing && (
-                  <div className="flex items-center gap-2 text-sm text-slate-400">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Thinking...
-                  </div>
-                )}
-              </div>
-              <div className="flex gap-2">
+                      <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{t.label}</span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">{t.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div>
+                <label htmlFor="ai-domain" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Domain <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+                </label>
                 <input
+                  id="ai-domain"
                   type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleChat()}
-                  placeholder="Ask about the logs... e.g., 'Why are 502s spiking?'"
-                  className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+                  list="ai-domain-options"
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && !analyzing && runAnalysis()}
+                  placeholder="All domains, or e.g. api.example.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
                 />
-                <Button
-                  variant="primary"
-                  icon={<Send className="h-4 w-4" />}
-                  onClick={handleChat}
-                  disabled={!chatInput.trim() || analyzing}
-                >
-                  Send
-                </Button>
+                <datalist id="ai-domain-options">
+                  {servers.map((s) =>
+                    s.server_name ? <option key={s.server_name} value={s.server_name} /> : null,
+                  )}
+                </datalist>
               </div>
-            </div>
+            </>
           )}
 
-          {/* Analysis results */}
+          <div className="flex items-center gap-3">
+            <Button
+              variant="primary"
+              icon={<Sparkles className="h-4 w-4" />}
+              loading={analyzing}
+              disabled={analyzing || ai?.ready === false}
+              onClick={runAnalysis}
+            >
+              {analyzing ? "Analysing… this can take a minute" : buttonLabel}
+            </Button>
+            {results.length > 0 && (
+              <Button variant="ghost" size="sm" icon={<RefreshCw className="h-4 w-4" />} onClick={() => setResults([])}>
+                Clear Results
+              </Button>
+            )}
+          </div>
+
+          {error && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+              {error}
+            </p>
+          )}
+
           {results.length > 0 && (
             <div className="space-y-3">
               {results.map((result, i) => (

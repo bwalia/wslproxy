@@ -2,14 +2,14 @@
 
 import React from "react";
 import {
-  useOllamaHealth,
-  type OllamaHealthStatus,
-} from "@/hooks/useOllamaHealth";
+  useAiHealth,
+  type AiHealthStatus,
+} from "@/hooks/useAiHealth";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Compact Ollama health pill rendered next to the API health pill in the
-   AppBar.  Operators see at a glance whether the AI backend (settings
-   ai_endpoint / Mac Studio NodePort) is reachable for log analysis.
+   Compact AI pill rendered next to the API health pill in the AppBar.
+   Operators see at a glance whether AI log analysis (AWS Bedrock,
+   settings.json `bedrock`) is configured.
    ────────────────────────────────────────────────────────────────────────── */
 
 interface PresentationConfig {
@@ -18,37 +18,37 @@ interface PresentationConfig {
   label: string;
 }
 
-const STATUS: Record<OllamaHealthStatus, PresentationConfig> = {
+const STATUS: Record<AiHealthStatus, PresentationConfig> = {
   checking: {
     fg: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-500/10 border-amber-500/30",
-    label: "Checking Ollama…",
+    label: "Checking AI…",
   },
   healthy: {
     fg: "text-emerald-600 dark:text-emerald-400",
     bg: "bg-emerald-500/10 border-emerald-500/30",
-    label: "Ollama Online",
+    label: "AI Ready",
   },
   degraded: {
     fg: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-500/10 border-amber-500/30",
-    label: "Ollama Slow",
+    label: "AI Slow",
   },
   down: {
     fg: "text-red-600 dark:text-red-400",
     bg: "bg-red-500/10 border-red-500/30",
-    label: "Ollama Offline",
+    label: "AI Not Configured",
   },
   error: {
     fg: "text-red-600 dark:text-red-400",
     bg: "bg-red-500/10 border-red-500/30",
-    label: "Ollama Error",
+    label: "AI Error",
   },
 };
 
-export default function OllamaHealthIndicator() {
+export default function AiHealthIndicator() {
   const { status, latencyMs, modelCount, endpoint, error, refresh } =
-    useOllamaHealth();
+    useAiHealth();
   const config = STATUS[status];
 
   const detailParts: string[] = [];
@@ -85,11 +85,6 @@ export default function OllamaHealthIndicator() {
       />
       <span className="whitespace-nowrap">
         {config.label}
-        {modelCount !== null &&
-        status !== "checking" &&
-        (status === "healthy" || status === "degraded")
-          ? ` (${modelCount})`
-          : ""}
       </span>
       {latencyMs !== null && status !== "checking" && (
         <span className="opacity-70">{latencyMs}ms</span>

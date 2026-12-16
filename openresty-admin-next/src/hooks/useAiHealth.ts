@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   `useOllamaHealth()` — periodically probes `/api/ai/models` and reports
-   whether the configured Ollama endpoint is reachable.
+   `useAiHealth()` — periodically reads `/api/ai/models`, which reports
+   whether AI log analysis (AWS Bedrock) is configured. It does not call
+   AWS, so it costs nothing.
 
-   The Lua handler always returns HTTP 200 (so a down Ollama does not look
-   like an API outage); health is carried in `data.healthy`.  Cadence matches
+   The Lua handler always returns HTTP 200 (so missing AI settings do not
+   look like an API outage); health is carried in `data.healthy`.  Cadence matches
    `useApiHealth` so both AppBar pills refresh together.
    ────────────────────────────────────────────────────────────────────────── */
 
@@ -15,15 +16,15 @@ const POLL_INTERVAL_MS = 30_000;
 const SLOW_THRESHOLD_MS = 3_000;
 const PROBE_TIMEOUT_MS = 8_000;
 
-export type OllamaHealthStatus =
+export type AiHealthStatus =
   | "checking"
   | "healthy"
   | "degraded"
   | "down"
   | "error";
 
-export interface OllamaHealthState {
-  status: OllamaHealthStatus;
+export interface AiHealthState {
+  status: AiHealthStatus;
   latencyMs: number | null;
   modelCount: number | null;
   endpoint: string | null;
@@ -42,8 +43,8 @@ interface AiModelsPayload {
   };
 }
 
-export function useOllamaHealth(): OllamaHealthState {
-  const [status, setStatus] = useState<OllamaHealthStatus>("checking");
+export function useAiHealth(): AiHealthState {
+  const [status, setStatus] = useState<AiHealthStatus>("checking");
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [modelCount, setModelCount] = useState<number | null>(null);
   const [endpoint, setEndpoint] = useState<string | null>(null);

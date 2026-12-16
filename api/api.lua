@@ -4034,142 +4034,6 @@ local function handle_waf_test()
     })
 end
 
--- AI log analysis handler shared by GET and POST dispatch.
--- Request body (JSON): { logs: [<log_entry>], question?: string, context?: string }
--- Response envelope:   { data: { analysis, root_causes[], recommendations[],
---                                severity: "low"|"medium"|"high"|"critical",
---                                related_patterns[] } }
--- Reads Ollama endpoint from settings.ai_endpoint / settings.ai_model.
--- Empty/missing ai_endpoint falls back to the Mac Studio NodePort used by
--- ollama.workstation.co.uk (not localhost — Ansible edges do not run Ollama).
-local DEFAULT_OLLAMA_ENDPOINT = "http://193.237.176.232:31434"
--- Must be a tag that exists on that server: a bare "llama3.2" resolves to
--- llama3.2:latest, which is not pulled there, so Ollama answers 404.
-local DEFAULT_OLLAMA_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
-
-local function resolve_ollama_host(cfg)
-    local host = cfg and cfg.ai_endpoint
-    if type(host) ~= "string" or host:match("^%s*$") then
-        return DEFAULT_OLLAMA_ENDPOINT
-    end
-    return (host:gsub("%s+", ""):gsub("/+$", ""))
-end
-
-local function handle_ai_analyze()
-    ngx.req.read_body()
-    local body = ngx.req.get_body_data()
-    local ok, payload = pcall(cjson.decode, body or "{}")
-    if not ok then
-        ngx.status = 400
-        ngx.say(cjson.encode({ error = "Invalid JSON" }))
-        ngx.exit(400)
-    end
-    local logs_text = ""
-    if payload.logs then
-        for _, log_entry in ipairs(payload.logs) do
-            logs_text = logs_text .. cjson.encode(log_entry) .. "\n"
-        end
-    end
-    local question = payload.question or "Analyze these logs for issues."
-    local context = payload.context or ""
-    local prompt = "You are an expert DevOps/SRE engineer specializing in nginx/OpenResty ingress controllers. "
-        .. "Analyze the following log entries and provide:\n"
-        .. "1. A clear analysis of what's happening\n"
-        .. "2. Root causes of any errors or issues\n"
-        .. "3. Specific recommendations to fix the issues\n"
-        .. "4. Severity assessment (low/medium/high/critical)\n\n"
-        .. "Context: " .. context .. "\n"
-        .. "Question: " .. question .. "\n\n"
-        .. "Log entries:\n" .. logs_text .. "\n\n"
-        .. "Respond in this JSON format:\n"
-        ..
-        '{"analysis": "...", "root_causes": ["..."], "recommendations": ["..."], "severity": "low|medium|high|critical", "related_patterns": ["..."]}'
-
-    local ollama_host = resolve_ollama_host(settings)
-    local ollama_model = (settings and settings.ai_model) or DEFAULT_OLLAMA_MODEL
-    local http = require("resty.http")
-    local httpc = http.new()
-    httpc:set_timeout(60000)
-    local res, err = httpc:request_uri(ollama_host .. "/api/generate", {
-        method = "POST",
-        body = cjson.encode({
-            model = ollama_model,
-            prompt = prompt,
-            stream = false,
-            format = "json",
-        }),
-        headers = {
-            ["Content-Type"] = "application/json",
-        },
-    })
-    if res and res.status == 200 then
-        local ok2, result = pcall(cjson.decode, res.body)
-        if ok2 and result.response then
-            local ok3, ai_response = pcall(cjson.decode, result.response)
-            if ok3 then
-                ngx.say(cjson.encode({ data = ai_response }))
-            else
-                ngx.say(cjson.encode({
-                    data = {
-                        analysis = result.response,
-                        root_causes = {},
-                        recommendations = {},
-                        severity = "medium",
-                    }
-                }))
-            end
-        else
-            ngx.say(cjson.encode({
-                data = {
-                    analysis = "AI returned unexpected format.",
-                    severity = "low",
-                }
-            }))
-        end
-    elseif res then
-        -- Ollama answered, but with an error (e.g. 404 model not found). Say
-        -- so instead of claiming the service is unreachable.
-        local ollama_err = res.body
-        local okb, eb = pcall(cjson.decode, res.body or "")
-        if okb and type(eb) == "table" and eb.error then ollama_err = eb.error end
-        ollama_err = tostring(ollama_err or ""):sub(1, 300)
-        local not_found = res.status == 404
-        ngx.status = 502
-        ngx.say(cjson.encode({
-            data = {
-                analysis = "AI service at " .. ollama_host .. " returned HTTP " .. res.status
-                    .. " for model '" .. ollama_model .. "': " .. ollama_err,
-                root_causes = {
-                    not_found and ("Model '" .. ollama_model .. "' is not installed on " .. ollama_host)
-                        or ("Ollama returned an error (HTTP " .. res.status .. ")"),
-                },
-                recommendations = not_found and {
-                    "Set settings.ai_model to an installed model (GET /api/ai/models lists them)",
-                    "Or pull it on the Ollama host: ollama pull " .. ollama_model,
-                } or {
-                    "Check the Ollama server logs on " .. ollama_host,
-                },
-                severity = "medium",
-            }
-        }))
-    else
-        ngx.status = 503
-        ngx.say(cjson.encode({
-            data = {
-                analysis = "Could not reach AI service at " .. ollama_host .. ". " .. (err or ""),
-                root_causes = { "Ollama service not running or not reachable from this host" },
-                recommendations = {
-                    "Verify Ollama at " .. ollama_host .. " (default Mac Studio NodePort 31434)",
-                    "Pull a model: ollama pull " .. ollama_model,
-                    "Override settings.ai_endpoint if a different URL is required",
-                },
-                severity = "medium",
-            }
-        }))
-    end
-    ngx.exit(ngx.HTTP_OK)
-end
-
 local function handle_get_request(args, path)
     -- handle GET request logic
     path = ngx.unescape_uri(path)
@@ -4538,53 +4402,9 @@ local function handle_get_request(args, path)
         ngx.exit(ngx.HTTP_OK)
     end
 
-    -- ── AI analysis proxy (forwards to local Ollama) ─────────────────
-    -- Kept in GET for backward compatibility; real clients POST.
-    if path == "ai/analyze" then
-        handle_ai_analyze()
-    end
-
+    -- AI log analysis status (AWS Bedrock configured?) — api/ai_analyze.lua
     if path == "ai/models" then
-        local ollama_host = resolve_ollama_host(settings)
-        local default_model = (settings and settings.ai_model) or DEFAULT_OLLAMA_MODEL
-        local http = require("resty.http")
-        local httpc = http.new()
-        httpc:set_timeout(5000)
-        local started = ngx.now()
-        local res, err = httpc:request_uri(ollama_host .. "/api/tags", {
-            method = "GET",
-        })
-        local latency_ms = math.floor((ngx.now() - started) * 1000)
-        if res and res.status == 200 then
-            local ok, result = pcall(cjson.decode, res.body)
-            local models = {}
-            if ok and result and result.models then
-                for _, m in ipairs(result.models) do
-                    models[#models + 1] = m.name
-                end
-            end
-            ngx.say(cjson.encode({
-                data = {
-                    models = models,
-                    default = default_model,
-                    healthy = true,
-                    endpoint = ollama_host,
-                    latency_ms = latency_ms,
-                }
-            }))
-        else
-            ngx.say(cjson.encode({
-                data = {
-                    models = {},
-                    default = default_model,
-                    healthy = false,
-                    endpoint = ollama_host,
-                    latency_ms = latency_ms,
-                    error = err or (res and ("HTTP " .. tostring(res.status))) or "unreachable",
-                }
-            }))
-        end
-        ngx.exit(ngx.HTTP_OK)
+        require("ai_analyze").status(settings)
     end
 
     -- SSL Certificate status endpoint
@@ -5579,10 +5399,9 @@ local function handle_post_request(args, path)
                 ngx.exit(ngx.HTTP_OK)
             end
         end
-        -- ── AI analysis proxy (forwards to local Ollama) ─────────────────
-        -- Called via POST from both openresty-admin and openresty-admin-next.
+        -- AI log analysis on AWS Bedrock — api/ai_analyze.lua
         if path == "ai/analyze" then
-            handle_ai_analyze()
+            require("ai_analyze").handle(settings)
         end
         if path == "password/reset" then
             resetPassword(args)
