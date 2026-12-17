@@ -9,8 +9,10 @@
   delay: 10
   tags: [os_deps, build]
 
-- name: Upgrade apt packages
+# Opt-in, see docs/runbooks/os-upgrades.md.
+- name: Upgrade apt packages (only with os_upgrade_packages=true)
   command: apt-get upgrade -y
+  when: os_upgrade_packages | default(false) | bool
   register: upgrade_result
   until: upgrade_result.rc == 0
   retries: 5

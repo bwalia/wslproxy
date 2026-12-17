@@ -14,7 +14,7 @@ WorkingDirectory=/usr/local/openresty/nginx/html/openresty-admin-next
 Environment=NODE_ENV=production
 Environment=PORT={{ nginx_nextjs_node_port }}
 Environment=HOSTNAME=0.0.0.0
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PATH={{ nextjs_service_path }}
 
 # API backend — Next.js server-side rewrites proxy to this URL
 Environment=WSLPROXY_API_URL=http://127.0.0.1:{{ nginx_default_server_backend_port }}

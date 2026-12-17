@@ -39,6 +39,14 @@ nginx_ssl_session_cache_size: 50m
 # no more than two worker generations are ever alive. `--force` bypasses it.
 wslproxy_reload_min_interval: 180
 
+# ── OS packages and Node ──────────────────────────────────────────────────
+# Releases never upgrade OS packages. Set true only for a planned, one-host
+# upgrade: docs/runbooks/os-upgrades.md. (base_packages reads it too.)
+os_upgrade_packages: false
+# PATH of wslproxy-nextjs-dashboard.service. The deploy's Node version check
+# uses the same value, so it tests the node the service will actually run.
+nextjs_service_path: /usr/local/bin:/usr/bin:/bin
+
 # ── OpenResty install mode ─────────────────────────────────────────────────
 # prebuilt (default): pull bwalia/wslproxy-openresty from Docker Hub and
 #   rsync /usr/local/openresty to the target (see tasks/openresty_prebuilt.yml).
