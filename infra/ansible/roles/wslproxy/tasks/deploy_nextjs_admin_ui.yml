@@ -12,8 +12,13 @@
 
 # ── Step 1: Ensure Node.js is available on the target ────────────────────
 
+# Look up node on the dashboard service's PATH, not the login user's. On lon1
+# root's .bashrc loads nvm, whose Node 18 hid the system Node 20 the service
+# runs, so every deploy tried to reinstall Node.
 - name: Check installed Node.js version
   shell: node --version 2>/dev/null || echo "NOT_INSTALLED"
+  environment:
+    PATH: "{{ nextjs_service_path }}"
   register: node_check
   changed_when: false
   failed_when: false
@@ -68,8 +73,13 @@
 
     - name: Verify Node.js is now >= 20
       shell: node --version
+      environment:
+        PATH: "{{ nextjs_service_path }}"
       register: node_version_after
       changed_when: false
+      failed_when: >-
+        node_version_after.rc != 0
+        or (node_version_after.stdout | regex_replace('^v', '')).split('.')[0] | int < 20
 
     - debug:
         msg: "Node.js ensured: {{ node_version_after.stdout }}"

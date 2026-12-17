@@ -32,8 +32,10 @@
     set -euo pipefail
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq libssl3 zlib1g ca-certificates rsync || true
-    apt-get install -y -qq libpcre2-8-0 || apt-get install -y -qq libpcre3 || true
+    # --no-upgrade: install what is missing, leave installed versions alone
+    # (docs/runbooks/os-upgrades.md).
+    apt-get install -y -qq --no-upgrade libssl3 zlib1g ca-certificates rsync || true
+    apt-get install -y -qq --no-upgrade libpcre2-8-0 || apt-get install -y -qq --no-upgrade libpcre3 || true
   args:
     executable: /bin/bash
   become: true

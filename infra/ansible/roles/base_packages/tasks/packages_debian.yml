@@ -28,11 +28,18 @@
   loop: "{{ ubuntu_source_files.stdout_lines }}"
   tags: [base_packages, debian]
 
-- name: Update and upgrade apt packages
+- name: Update apt cache
   apt:
-    upgrade: yes
     update_cache: yes
     cache_valid_time: 86400
+  tags: [base_packages, debian, ubuntu]
+
+# Opt-in: a release must not upgrade the OS. A libc6 upgrade restarts
+# systemd-networkd, which took lon1 offline (docs/runbooks/os-upgrades.md).
+- name: Upgrade apt packages (only with os_upgrade_packages=true)
+  apt:
+    upgrade: yes
+  when: os_upgrade_packages | default(false) | bool
   tags: [base_packages, debian, ubuntu]
 
 - name: Install common packages
