@@ -7,10 +7,19 @@
 #      Fetches both secrets from HashiCorp Vault using the env vars
 #      VAULT_ADDR and VAULT_TOKEN. The host var `target_env` selects the
 #      environment slug (int|test|acc|prod|...) and is used in the path:
-#        secret/data/wslproxy/<target_env>/settings.json
-#        secret/data/wslproxy/<target_env>/env
+#        secret/data/wslproxy/<target_env>/edge/settings.json
+#        secret/data/wslproxy/<target_env>/edge/env
 #      Works for both GH workflow runs and direct local ansible runs as
 #      long as VAULT_ADDR/VAULT_TOKEN are exported in the environment.
+#      Not wslproxy/<target_env>/settings.json: that entry belongs to the
+#      k3s1 control plane (scripts/k3s1-bootstrap-control-plane.sh) and
+#      points storage at a cluster-internal PostgreSQL an edge can't reach.
+#
+#   env_vars overlay (vault and sops modes): when the workflow passes
+#      env_vars_overlay_file (a flat JSON map fetched from Vault at
+#      secret/data/wslproxy/<target_env>/edge/env_vars), its keys are
+#      merged into settings.json's env_vars, overriding the file's own.
+#      No overlay → settings.json is written exactly as before.
 #
 #   2) Legacy file mode (vault_secrets_enabled: false / unset, default)
 #      Reads from a path on the ansible controller, configured per host
@@ -119,6 +128,42 @@
       file-copy mode).
   tags: [servers, code]
 
+# Fail-safe: anything wrong with the overlay (file missing or unreadable,
+# not JSON, not a flat map of UPPER_SNAKE keys to strings) drops it, and
+# settings.json is written exactly as it would be without one.
+- name: "env_vars overlay: load (optional, fetched from Vault by the workflow)"
+  block:
+    - name: "env_vars overlay: read file"
+      ansible.builtin.set_fact:
+        _env_vars_overlay: >-
+          {{ (lookup('ansible.builtin.file', env_vars_overlay_file) | from_json)
+             if (env_vars_overlay_file | default('') | length > 0) else {} }}
+      no_log: true
+
+    - name: "env_vars overlay: validate (flat map, UPPER_SNAKE keys, string values)"
+      ansible.builtin.assert:
+        that:
+          - _env_vars_overlay is mapping
+          - _env_vars_overlay | dict2items | rejectattr('key', 'match', '^[A-Z][A-Z0-9_]*$') | list | length == 0
+          - _env_vars_overlay | dict2items | map(attribute='value') | reject('string') | list | length == 0
+        quiet: true
+      no_log: true
+  rescue:
+    - name: "env_vars overlay: unusable, deploying settings.json without it"
+      ansible.builtin.set_fact:
+        _env_vars_overlay: {}
+
+    - name: "env_vars overlay: warning"
+      ansible.builtin.debug:
+        msg: "WARNING: env_vars overlay ignored (unreadable or invalid); settings.json is deployed unchanged."
+  tags: [servers, code]
+
+- name: "env_vars overlay: keys merged into settings.json env_vars"
+  ansible.builtin.debug:
+    msg: "{{ _env_vars_overlay | list | sort | join(', ') }}"
+  when: _env_vars_overlay | length > 0
+  tags: [servers, code]
+
 # ── Vault mode ─────────────────────────────────────────────────────────────
 
 - name: "Vault: assert env vars and target_env are set"
@@ -136,7 +181,7 @@
 
 - name: "Vault: fetch settings.json"
   ansible.builtin.uri:
-    url: "{{ lookup('env', 'VAULT_ADDR') }}/v1/secret/data/wslproxy/{{ target_env }}/settings.json"
+    url: "{{ lookup('env', 'VAULT_ADDR') }}/v1/secret/data/wslproxy/{{ target_env }}/edge/settings.json"
     method: GET
     headers:
       X-Vault-Token: "{{ lookup('env', 'VAULT_TOKEN') }}"
@@ -175,7 +220,7 @@
       - (_vault_settings_obj.env_profile | default('')) == target_env
     fail_msg: >-
       ABORTING DEPLOY — env_profile mismatch.  Vault path
-      secret/data/wslproxy/{{ target_env }}/settings.json contains
+      secret/data/wslproxy/{{ target_env }}/edge/settings.json contains
       env_profile='{{ _vault_settings_obj.env_profile | default('<missing>') }}'
       but the workflow's target_env='{{ target_env }}'.  Writing this file
       to the target would overwrite the host's profile with the wrong
@@ -188,7 +233,11 @@
 
 - name: "Vault: write settings.json to target"
   ansible.builtin.copy:
-    content: "{{ _vault_settings_obj | to_nice_json }}"
+    content: >-
+      {{ ((_vault_settings_obj | combine({'env_vars': _env_vars_overlay}, recursive=True))
+          if (_env_vars_overlay | length > 0
+              and (_vault_settings_obj.env_vars | default({})) is mapping)
+          else _vault_settings_obj) | to_nice_json }}
     dest: /opt/nginx/data/settings.json
     # settings.json holds the JWT passphrase, super_user password hash and
     # redis/pgsql creds — must NOT be world-readable/writable. 0640
@@ -203,7 +252,7 @@
 
 - name: "Vault: fetch env file"
   ansible.builtin.uri:
-    url: "{{ lookup('env', 'VAULT_ADDR') }}/v1/secret/data/wslproxy/{{ target_env }}/env"
+    url: "{{ lookup('env', 'VAULT_ADDR') }}/v1/secret/data/wslproxy/{{ target_env }}/edge/env"
     method: GET
     headers:
       X-Vault-Token: "{{ lookup('env', 'VAULT_TOKEN') }}"
@@ -313,7 +362,16 @@
     # Use the `community.sops.sops` lookup to decrypt at task time.
     # Path is resolved relative to the playbook_dir on the runner;
     # the encrypted file lives in the repo under infra/secrets/.
-    content: "{{ lookup('community.sops.sops', sops_settings_path) }}"
+    # With an env_vars overlay the file is parsed, merged and re-serialised;
+    # without one (or if the file's env_vars is not an object) it is
+    # written verbatim, as before.
+    content: >-
+      {{ (lookup('community.sops.sops', sops_settings_path) | from_json
+          | combine({'env_vars': _env_vars_overlay}, recursive=True) | to_nice_json)
+         if (_env_vars_overlay | length > 0
+             and ((lookup('community.sops.sops', sops_settings_path) | from_json).env_vars
+                  | default({})) is mapping)
+         else lookup('community.sops.sops', sops_settings_path) }}
     dest: /opt/nginx/data/settings.json
     # settings.json holds the JWT passphrase, super_user password hash and
     # redis/pgsql creds — must NOT be world-readable/writable. 0640

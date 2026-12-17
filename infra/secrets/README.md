@@ -31,6 +31,13 @@ or incomplete — see [How deploy decrypt works](#how-deploy-decrypt-works)
 below. The age **private** key must never live in Vault (circular
 dependency if Vault is the outage).
 
+In practice the edges (lon1, pop0) deploy from SOPS: their `vault_or_sops`
+probe reads `secret/data/wslproxy/<env>/edge/settings.json`, which does not
+exist. Individual `env_vars` keys can still come from Vault through the
+overlay at `secret/data/wslproxy/<env>/edge/env_vars` (merged on top of the
+SOPS file; see `infra/ansible/README.md`). `secret/data/wslproxy/<env>/settings.json`
+belongs to the k3s1 control plane only.
+
 ---
 
 ## How deploy decrypt works
