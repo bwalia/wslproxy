@@ -27,6 +27,10 @@ on:
       - "api/ip_cidr.lua"
       - "api/rule_matcher.lua"
       - "test/edge_reload/**"
+      - "test/ip2location/**"
+      - "infra/ansible/roles/wslproxy/templates/cdn-dependencies.sh.j2"
+      - "infra/ansible/roles/wslproxy/templates/wslproxy-ip2location-refresh.*"
+      - "infra/ansible/roles/wslproxy/tasks/openresty_prebuilt.yml"
       - "test/memory/**"
       - "test/rules/test_ip_cidr.lua"
       - "api/cache_handler.lua"
@@ -79,6 +83,9 @@ jobs:
 
       - name: wslproxy-reload debounce tests
         run: bash test/edge_reload/test_wslproxy_reload.sh
+
+      - name: IP2Location DB survives a release
+        run: bash test/ip2location/test_install.sh
 
       - name: Lua unit tests (memory metrics, metric labels, ip_cidr, cache)
         run: |

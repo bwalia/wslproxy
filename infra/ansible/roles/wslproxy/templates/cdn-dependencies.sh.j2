@@ -119,15 +119,23 @@ wget -q https://dl.min.io/aistor/mc/release/linux-amd64/mc -O /usr/local/bin/mc 
 
 mc --version
 
-# IP2Location LITE DB — canonical destination + source URL come from
-# the ansible role defaults (ip2location_db_path,
-# ip2location_download_url).  `install` does fetch + chmod + chown +
-# create-parent-dir in a single atomic step, so an interrupted run
-# never leaves a partial file at the target path.
-cd /tmp/ && wget -q --tries=3 --timeout=60 --waitretry=10 "{{ ip2location_download_url }}" -O /tmp/IP2LOCATION-LITE-DB11.IPV6.BIN
-install -D -m 0775 -o www-data -g root /tmp/IP2LOCATION-LITE-DB11.IPV6.BIN "{{ ip2location_db_path }}"
-# Keep /tmp path as a symlink. Older settings.json / Vault / hardcoded
-# Lua still open /tmp/IP2LOCATION-...; ansible used to delete the file
-# after install, which blanked Geographic Traffic on lon1.
-rm -f /tmp/IP2LOCATION-LITE-DB11.IPV6.BIN
-ln -sfn "{{ ip2location_db_path }}" /tmp/IP2LOCATION-LITE-DB11.IPV6.BIN
+# BEGIN ip2location (test/ip2location/test_install.sh runs this block)
+# Download beside the target, check it, then rename over it: a failed
+# download keeps the existing DB. Never download to the /tmp path below. It is
+# a symlink to the target, so `install` copied the file onto itself, and
+# uutils install (Ubuntu 26.04, lon2) deleted it doing so.
+IP2L_DB="{{ ip2location_db_path }}"
+IP2L_TMP="${IP2L_DB}.tmp.$$"
+mkdir -p "$(dirname "$IP2L_DB")"
+if wget -q --tries=3 --timeout=60 --waitretry=10 "{{ ip2location_download_url }}" -O "$IP2L_TMP" \
+    && [ "$(wc -c < "$IP2L_TMP")" -ge 10485760 ] \
+    && chown www-data:root "$IP2L_TMP" \
+    && chmod 0775 "$IP2L_TMP"; then
+    mv -f "$IP2L_TMP" "$IP2L_DB"
+else
+    echo "WARNING: IP2Location download failed; keeping any existing DB at $IP2L_DB"
+fi
+rm -f "$IP2L_TMP"
+# Older settings.json / Vault / hardcoded Lua still open the /tmp path.
+ln -sfn "$IP2L_DB" /tmp/IP2LOCATION-LITE-DB11.IPV6.BIN
+# END ip2location

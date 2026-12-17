@@ -13,9 +13,8 @@
 #     keeps the mmap, so the rename doesn't disturb running workers.
 #   - On download failure, leave the existing DB untouched.  An old
 #     DB is better than no DB.
-#   - HUP openresty after rename so a fresh worker picks up the new
-#     file mtime (the cached mmap survives a HUP-reload — but a worker
-#     restart drops it cleanly and re-opens).
+#   - The reload that makes workers open the new file is the service's
+#     ExecStartPost, outside this script's sandbox.
 #
 # Rendered by Ansible from
 #   infra/ansible/roles/wslproxy/templates/wslproxy-ip2location-refresh.sh.j2
@@ -53,18 +52,7 @@ if [[ "$SIZE" -lt 10485760 ]]; then
     exit 2
 fi
 
-install -D -m 0775 -o www-data -g root "$TMP" "$TARGET"
+chown www-data:root "$TMP"
+chmod 0775 "$TMP"
+mv -f "$TMP" "$TARGET"
 log "Installed new DB (${SIZE} bytes) at $TARGET"
-
-# HUP openresty so newly-spawned workers pick up the file.
-# Existing workers keep the old mmap until they cycle, which is fine
-# (no broken lookups, just stale-by-up-to-a-month answers from the
-# in-flight workers).
-if systemctl is-active --quiet openresty; then
-    if [ -x /usr/local/sbin/wslproxy-reload ]; then
-        /usr/local/sbin/wslproxy-reload --reason ip2location-refresh \
-            || log "WARN: reload openresty failed; new DB still installed"
-    else
-        systemctl reload openresty || log "WARN: reload openresty failed; new DB still installed"
-    fi
-fi

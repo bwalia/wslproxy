@@ -101,3 +101,17 @@
     msg: "{{ cdn_deps_result.stdout_lines[-40:] }}"
   when: cdn_deps_result is defined and cdn_deps_result.stdout_lines is defined
   tags: [build]
+
+- name: "IP2Location: check the DB is on disk"
+  stat:
+    path: "{{ ip2location_db_path }}"
+  register: ip2loc_installed
+  tags: [build]
+
+- name: "IP2Location: warn if the DB is missing"
+  debug:
+    msg: >-
+      WARNING: no IP2Location DB at {{ ip2location_db_path }}. Country lookups
+      will fail. Run: systemctl start wslproxy-ip2location-refresh
+  when: not ip2loc_installed.stat.exists
+  tags: [build]
