@@ -146,6 +146,13 @@ on:
         required: false
       VAULT_TOKEN:
         required: false
+      # Read-only token for the env_vars overlay (wslproxy/<env>/edge/env_vars).
+      # Deliberately separate from VAULT_TOKEN: that one also drives the
+      # full-settings probe, and a working VAULT_TOKEN in a workflow file
+      # from an older branch would fetch wslproxy/<env>/settings.json (the
+      # k3s1 control plane's file) onto an edge.
+      VAULT_EDGE_TOKEN:
+        required: false
       # SOPS_AGE_KEY: the FULL age private key value (one line, starts
       # with `AGE_SECRET_KEY-1…`).  Required when secrets_mode=sops.
       # See infra/secrets/README.md for how to generate + rotate it.
@@ -484,7 +491,7 @@ jobs:
         shell: bash
         env:
           VAULT_ADDR_SECRET: ${{ secrets.VAULT_ADDR }}
-          VAULT_TOKEN_SECRET: ${{ secrets.VAULT_TOKEN }}
+          VAULT_TOKEN_SECRET: ${{ secrets.VAULT_EDGE_TOKEN }}
         run: |
           set -uo pipefail
           umask 077
@@ -492,7 +499,7 @@ jobs:
           VA="$(printf '%s' "${VAULT_ADDR_SECRET:-}" | tr -d '[:space:]')"
           VT="$(printf '%s' "${VAULT_TOKEN_SECRET:-}" | tr -d '[:space:]')"
           if [ -z "$VA" ] || [ -z "$VT" ]; then
-            echo "  Vault creds missing — no env_vars overlay"
+            echo "  VAULT_ADDR or VAULT_EDGE_TOKEN not set — no env_vars overlay"
             exit 0
           fi
           VPATH="wslproxy/${{ inputs.env_name }}/edge/env_vars"

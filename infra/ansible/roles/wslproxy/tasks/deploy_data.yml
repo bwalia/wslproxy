@@ -128,12 +128,34 @@
       file-copy mode).
   tags: [servers, code]
 
+# Fail-safe: anything wrong with the overlay (file missing or unreadable,
+# not JSON, not a flat map of UPPER_SNAKE keys to strings) drops it, and
+# settings.json is written exactly as it would be without one.
 - name: "env_vars overlay: load (optional, fetched from Vault by the workflow)"
-  ansible.builtin.set_fact:
-    _env_vars_overlay: >-
-      {{ (lookup('ansible.builtin.file', env_vars_overlay_file) | from_json)
-         if (env_vars_overlay_file | default('') | length > 0) else {} }}
-  no_log: true
+  block:
+    - name: "env_vars overlay: read file"
+      ansible.builtin.set_fact:
+        _env_vars_overlay: >-
+          {{ (lookup('ansible.builtin.file', env_vars_overlay_file) | from_json)
+             if (env_vars_overlay_file | default('') | length > 0) else {} }}
+      no_log: true
+
+    - name: "env_vars overlay: validate (flat map, UPPER_SNAKE keys, string values)"
+      ansible.builtin.assert:
+        that:
+          - _env_vars_overlay is mapping
+          - _env_vars_overlay | dict2items | rejectattr('key', 'match', '^[A-Z][A-Z0-9_]*$') | list | length == 0
+          - _env_vars_overlay | dict2items | map(attribute='value') | reject('string') | list | length == 0
+        quiet: true
+      no_log: true
+  rescue:
+    - name: "env_vars overlay: unusable, deploying settings.json without it"
+      ansible.builtin.set_fact:
+        _env_vars_overlay: {}
+
+    - name: "env_vars overlay: warning"
+      ansible.builtin.debug:
+        msg: "WARNING: env_vars overlay ignored (unreadable or invalid); settings.json is deployed unchanged."
   tags: [servers, code]
 
 - name: "env_vars overlay: keys merged into settings.json env_vars"
@@ -213,7 +235,9 @@
   ansible.builtin.copy:
     content: >-
       {{ ((_vault_settings_obj | combine({'env_vars': _env_vars_overlay}, recursive=True))
-          if (_env_vars_overlay | length > 0) else _vault_settings_obj) | to_nice_json }}
+          if (_env_vars_overlay | length > 0
+              and (_vault_settings_obj.env_vars | default({})) is mapping)
+          else _vault_settings_obj) | to_nice_json }}
     dest: /opt/nginx/data/settings.json
     # settings.json holds the JWT passphrase, super_user password hash and
     # redis/pgsql creds — must NOT be world-readable/writable. 0640
@@ -339,11 +363,14 @@
     # Path is resolved relative to the playbook_dir on the runner;
     # the encrypted file lives in the repo under infra/secrets/.
     # With an env_vars overlay the file is parsed, merged and re-serialised;
-    # without one it is written verbatim, as before.
+    # without one (or if the file's env_vars is not an object) it is
+    # written verbatim, as before.
     content: >-
       {{ (lookup('community.sops.sops', sops_settings_path) | from_json
           | combine({'env_vars': _env_vars_overlay}, recursive=True) | to_nice_json)
-         if (_env_vars_overlay | length > 0)
+         if (_env_vars_overlay | length > 0
+             and ((lookup('community.sops.sops', sops_settings_path) | from_json).env_vars
+                  | default({})) is mapping)
          else lookup('community.sops.sops', sops_settings_path) }}
     dest: /opt/nginx/data/settings.json
     # settings.json holds the JWT passphrase, super_user password hash and

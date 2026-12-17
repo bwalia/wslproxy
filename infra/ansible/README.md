@@ -60,7 +60,10 @@ file from one of two sources, picked per host via `vault_secrets_enabled`:
    on top of the SOPS or Vault file (overlay wins). It is how keys such as
    `BEDROCK_*` reach the edges without editing SOPS. A missing entry, Vault
    outage or malformed payload only logs a warning; the deploy goes ahead with
-   the file as-is.
+   the file as-is. The overlay is read with the GitHub secret
+   `VAULT_EDGE_TOKEN`, not `VAULT_TOKEN`: workflow files on older branches
+   probe `wslproxy/<env>/settings.json` with `VAULT_TOKEN`, and a working one
+   there would copy k3s1's settings onto an edge.
 
    Local-machine deploy (e.g. `ansible-playbook ... -l 192.168.1.193`):
    ```
