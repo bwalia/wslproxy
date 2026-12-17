@@ -46,10 +46,21 @@ file from one of two sources, picked per host via `vault_secrets_enabled`:
 
    Vault layout (KV v2):
    ```
-   secret/data/wslproxy/<target_env>/settings.json   # JSON object
-   secret/data/wslproxy/<target_env>/env             # either {value: "<raw .env>"}
-                                                     # or a flat KEY=VAL map
+   secret/data/wslproxy/<target_env>/edge/settings.json   # JSON object
+   secret/data/wslproxy/<target_env>/edge/env             # either {value: "<raw .env>"}
+                                                          # or a flat KEY=VAL map
+   secret/data/wslproxy/<target_env>/edge/env_vars        # optional overlay, any mode
    ```
+   Edges use the `edge/` paths. `secret/data/wslproxy/<target_env>/settings.json`
+   is the k3s1 control plane's file (`storage_type: pgsql` on a cluster-internal
+   database) and must never be written to an edge.
+
+   `edge/env_vars` is a flat map of `UPPER_SNAKE` keys to strings. The workflow
+   fetches it and `deploy_data.yml` merges it into `settings.json`'s `env_vars`
+   on top of the SOPS or Vault file (overlay wins). It is how keys such as
+   `BEDROCK_*` reach the edges without editing SOPS. A missing entry, Vault
+   outage or malformed payload only logs a warning; the deploy goes ahead with
+   the file as-is.
 
    Local-machine deploy (e.g. `ansible-playbook ... -l 192.168.1.193`):
    ```

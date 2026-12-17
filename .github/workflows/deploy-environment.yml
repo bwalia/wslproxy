@@ -429,8 +429,11 @@ jobs:
           # Fetch the actual secret the deploy would use — that's the
           # only useful probe.  /sys/health is unreliable (see the
           # comment on the vault step below).  KV v2 path shape:
-          #   /v1/secret/data/wslproxy/<env>/settings.json
-          PROBE_URL="${VA}/v1/secret/data/wslproxy/${{ inputs.env_name }}/settings.json"
+          #   /v1/secret/data/wslproxy/<env>/edge/settings.json
+          # NOT wslproxy/<env>/settings.json: that entry is the k3s1
+          # control plane's (storage_type pgsql on a cluster-internal DB)
+          # and would break an edge. deploy_data.yml reads the same path.
+          PROBE_URL="${VA}/v1/secret/data/wslproxy/${{ inputs.env_name }}/edge/settings.json"
           STATUS="$(curl -sSL --max-time 10 -o /tmp/vault_probe.json -w '%{http_code}' \
             -H "X-Vault-Token: $VT" "$PROBE_URL" 2>/dev/null || echo 000)"
 
@@ -467,6 +470,62 @@ jobs:
           rm -f /tmp/vault_probe.json
           echo "  Vault has a complete secret for '${{ inputs.env_name }}' at $PROBE_URL — using Vault"
           echo "mode=vault" >> "$GITHUB_OUTPUT"
+
+      # ── Secrets: env_vars overlay from Vault ──────────────────────────
+      # Optional flat map at wslproxy/<env>/edge/env_vars, merged by
+      # deploy_data.yml into settings.json's env_vars on top of the SOPS
+      # (or Vault) file. Lets keys such as BEDROCK_* live in Vault without
+      # moving the whole settings file there. Never fails the deploy: no
+      # creds, no entry, Vault down or a malformed payload all mean a
+      # warning and settings exactly as before. Logs key names only.
+      # The file lives in RUNNER_TEMP, which the runner empties after the job.
+      - name: Fetch env_vars overlay from Vault
+        id: env_overlay
+        shell: bash
+        env:
+          VAULT_ADDR_SECRET: ${{ secrets.VAULT_ADDR }}
+          VAULT_TOKEN_SECRET: ${{ secrets.VAULT_TOKEN }}
+        run: |
+          set -uo pipefail
+          umask 077
+          echo "file=" >> "$GITHUB_OUTPUT"
+          VA="$(printf '%s' "${VAULT_ADDR_SECRET:-}" | tr -d '[:space:]')"
+          VT="$(printf '%s' "${VAULT_TOKEN_SECRET:-}" | tr -d '[:space:]')"
+          if [ -z "$VA" ] || [ -z "$VT" ]; then
+            echo "  Vault creds missing — no env_vars overlay"
+            exit 0
+          fi
+          VPATH="wslproxy/${{ inputs.env_name }}/edge/env_vars"
+          RAW="${RUNNER_TEMP}/env_vars_overlay.raw"
+          OUT="${RUNNER_TEMP}/env_vars_overlay.json"
+          STATUS="$(curl -sSL --max-time 10 -o "$RAW" -w '%{http_code}' \
+            -H "X-Vault-Token: $VT" "${VA}/v1/secret/data/${VPATH}" 2>/dev/null || echo 000)"
+          if [ "$STATUS" = "404" ]; then
+            echo "  No env_vars overlay at $VPATH"
+            rm -f "$RAW"; exit 0
+          elif [ "$STATUS" != "200" ]; then
+            echo "::warning::env_vars overlay: Vault returned HTTP $STATUS for $VPATH — deploying without it"
+            rm -f "$RAW"; exit 0
+          fi
+          # WSLVault {"data":"<base64-json>"} or KV v2 {"data":{"data":{...}}}.
+          # Accept only a non-empty flat map of UPPER_SNAKE keys to scalars.
+          if ! jq -e '
+                (if (.data | type) == "string" then (.data | @base64d | fromjson)
+                 elif (.data.data | type) == "object" then .data.data
+                 elif (.data.data | type) == "string" then (.data.data | @base64d | fromjson)
+                 else null end)
+                | select(type == "object" and length > 0
+                    and all(to_entries[];
+                          (.key | test("^[A-Z][A-Z0-9_]*$"))
+                          and ((.value | type) as $t | $t == "string" or $t == "number" or $t == "boolean")))
+                | map_values(tostring)
+              ' "$RAW" > "$OUT" 2>/dev/null; then
+            echo "::warning::env_vars overlay at $VPATH is not a flat map of UPPER_SNAKE keys to strings — deploying without it"
+            rm -f "$RAW" "$OUT"; exit 0
+          fi
+          rm -f "$RAW"
+          echo "  env_vars overlay from $VPATH: $(jq -r 'keys | join(", ")' "$OUT")"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
 
       # ── Secrets: Vault ─────────────────────────────────────────────────
       # The actual fetch happens inside ansible (deploy_data.yml uri tasks)
@@ -845,7 +904,7 @@ jobs:
             -l "$HOST" \
             $CONN_FLAGS \
             $TAGS_FLAG \
-            --extra-vars "nginx_user_password=THISCOMESFROMSECRETS target_env=${{ inputs.env_name }} local_settings_file_path=${{ env.settings_path }} local_env_file_path=${{ env.env_path }} wslproxy_version=${WSLPROXY_VERSION} wslproxy_build_number=${{ github.run_id }} wslproxy_git_sha=${{ github.sha }} wslproxy_git_repo=${{ github.repository }} wslproxy_deployment_time=$(date -u +%Y-%m-%dT%H:%M:%SZ) $SECRETS_FLAG"
+            --extra-vars "nginx_user_password=THISCOMESFROMSECRETS target_env=${{ inputs.env_name }} local_settings_file_path=${{ env.settings_path }} local_env_file_path=${{ env.env_path }} env_vars_overlay_file=${{ steps.env_overlay.outputs.file }} wslproxy_version=${WSLPROXY_VERSION} wslproxy_build_number=${{ github.run_id }} wslproxy_git_sha=${{ github.sha }} wslproxy_git_repo=${{ github.repository }} wslproxy_deployment_time=$(date -u +%Y-%m-%dT%H:%M:%SZ) $SECRETS_FLAG"
 
       # ── Deploy server/rule configs ──
       # Skipped in `permissions` mode: that mode's whole point is a
