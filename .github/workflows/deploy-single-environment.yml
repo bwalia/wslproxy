@@ -140,6 +140,7 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 
@@ -197,6 +198,7 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 
@@ -234,6 +236,7 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 
@@ -265,5 +268,6 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

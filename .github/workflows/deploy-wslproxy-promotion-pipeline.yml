@@ -206,6 +206,7 @@ jobs:
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       # Read only by the env_vars overlay step (wslproxy/int/edge/env_vars).
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       # Kept so emergency rollback to secrets_mode: github_secret works
       # without another commit.
@@ -391,6 +392,7 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
       VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 

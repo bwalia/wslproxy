@@ -153,6 +153,9 @@ on:
       # k3s1 control plane's file) onto an edge.
       VAULT_EDGE_TOKEN:
         required: false
+      # Vault base URL for the overlay. Falls back to VAULT_ADDR when unset.
+      VAULT_EDGE_ADDR:
+        required: false
       # SOPS_AGE_KEY: the FULL age private key value (one line, starts
       # with `AGE_SECRET_KEY-1…`).  Required when secrets_mode=sops.
       # See infra/secrets/README.md for how to generate + rotate it.
@@ -490,7 +493,7 @@ jobs:
         id: env_overlay
         shell: bash
         env:
-          VAULT_ADDR_SECRET: ${{ secrets.VAULT_ADDR }}
+          VAULT_ADDR_SECRET: ${{ secrets.VAULT_EDGE_ADDR || secrets.VAULT_ADDR }}
           VAULT_TOKEN_SECRET: ${{ secrets.VAULT_EDGE_TOKEN }}
         run: |
           set -uo pipefail
@@ -499,7 +502,7 @@ jobs:
           VA="$(printf '%s' "${VAULT_ADDR_SECRET:-}" | tr -d '[:space:]')"
           VT="$(printf '%s' "${VAULT_TOKEN_SECRET:-}" | tr -d '[:space:]')"
           if [ -z "$VA" ] || [ -z "$VT" ]; then
-            echo "  VAULT_ADDR or VAULT_EDGE_TOKEN not set — no env_vars overlay"
+            echo "  VAULT_EDGE_ADDR/VAULT_ADDR or VAULT_EDGE_TOKEN not set — no env_vars overlay"
             exit 0
           fi
           VPATH="wslproxy/${{ inputs.env_name }}/edge/env_vars"
@@ -511,7 +514,10 @@ jobs:
             echo "  No env_vars overlay at $VPATH"
             rm -f "$RAW"; exit 0
           elif [ "$STATUS" != "200" ]; then
-            echo "::warning::env_vars overlay: Vault returned HTTP $STATUS for $VPATH — deploying without it"
+            # Vault's own error text only (never the token), to make the
+            # cause visible without a rerun.
+            WHY="$(jq -r '[.error, .message, (.errors // [] | tostring)] | map(select(. != null and . != "" and . != "[]")) | first // empty' "$RAW" 2>/dev/null | tr -d '\r\n' | cut -c1-200 || true)"
+            echo "::warning::env_vars overlay: Vault returned HTTP $STATUS for $VPATH${WHY:+ ($WHY)} — deploying without it"
             rm -f "$RAW"; exit 0
           fi
           # WSLVault {"data":"<base64-json>"} or KV v2 {"data":{"data":{...}}}.
