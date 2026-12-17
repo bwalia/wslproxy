@@ -74,6 +74,7 @@
       --exclude='/nginx/conf/' \
       --exclude='/nginx/html/' \
       --exclude='/nginx/logs/' \
+      --exclude='/nginx/IP2LOCATION-*.BIN' \
       "$STAGING/openresty/" "$PREFIX/"
     ln -sf "$PREFIX/nginx/sbin/nginx" /usr/bin/openresty
     ln -sf "$PREFIX/bin/mc" /usr/local/bin/mc 2>/dev/null || true
@@ -102,6 +103,7 @@
       --exclude='/nginx/conf/' \
       --exclude='/nginx/html/' \
       --exclude='/nginx/logs/' \
+      --exclude='/nginx/IP2LOCATION-*.BIN' \
       --rsh="ssh $SSH_OPTS" \
       --rsync-path="sudo rsync" \
       "$STAGING/openresty/" "${USER}@${HOST}:$PREFIX/"

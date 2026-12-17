@@ -10,14 +10,17 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/wslproxy-ip2location-refresh.sh
+# Workers keep the old file open until a reload. "+" runs this outside the
+# sandbox below (wslproxy-reload writes /run and runs openresty -t); "-" means
+# a failed reload does not fail the refresh.
+ExecStartPost=-+/usr/local/sbin/wslproxy-reload --reason ip2location-refresh
 
 # Tight timeout — the download is ~165 MB on a healthy link, the
 # script's own --max-time is 600s.  Anything beyond 15 min and the
 # unit is stuck.
 TimeoutStartSec=900
 
-# Security hardening — the script only needs to write to one file
-# and shell out to systemctl.  Lock everything else down.
+# Security hardening — the script only needs to write to one directory.
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/usr/local/openresty/nginx
