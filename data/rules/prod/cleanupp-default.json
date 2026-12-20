@@ -1,0 +1,36 @@
+{
+    "id": "cleanupp-default",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "193.237.176.232:8888",
+                    "label": "193.237.176.232:8888 k3s1 traefik entry (home); routes int-cleanupp.fictionally.org (and cleanupp.ai, which the edge sends with that Host) by Host header (devops/cleanupp/cleanupp.yaml)",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "193.237.176.232:8888",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "cleanupp-default",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "cleanupp",
+        "demo",
+        "int"
+    ],
+    "servers": [
+        "host:int-cleanupp.fictionally.org",
+        "host:cleanupp.ai"
+    ]
+}

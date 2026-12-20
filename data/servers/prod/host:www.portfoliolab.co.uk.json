@@ -1,0 +1,26 @@
+{
+    "access_log": "logs/www.portfoliolab.co.uk.access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": [],
+    "error_log": "logs/www.portfoliolab.co.uk.error.log",
+    "id": "host:www.portfoliolab.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "profile_id": "prod",
+    "proxy_server_name": "www.portfoliolab.co.uk",
+    "root": "/var/www/html",
+    "rules": "portfoliolab-www-redirect",
+    "server_name": "www.portfoliolab.co.uk",
+    "ssl_auto_renew": true,
+    "ssl_email": "balinder.walia@gmail.com",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false,
+    "waf_enabled": false
+}

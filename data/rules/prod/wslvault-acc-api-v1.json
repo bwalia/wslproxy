@@ -1,0 +1,39 @@
+{
+    "id": "wslvault-acc-api-v1",
+    "match": {
+        "response": {
+            "allow": false,
+            "auto_redirect_https": false,
+            "backends": [
+                {
+                    "address": "http://85.190.108.130",
+                    "label": "wslvault ACC (ns wslvault-acc) via vps003 traefik-edge :80",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "is_consul": false,
+            "redirect_uri": "http://85.190.108.130",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "jwt_token_validation": "equals",
+            "path": "/v1",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "wslvault-acc-api-v1",
+    "priority": 10,
+    "profile_id": "prod",
+    "rules_tags": [
+        "wslvault",
+        "acc"
+    ],
+    "servers": [
+        "host:acc-vault.workstation.co.uk"
+    ],
+    "version": 1
+}

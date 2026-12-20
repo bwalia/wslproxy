@@ -1,0 +1,26 @@
+{
+    "_schema_version": 2,
+    "id": "cleanupp-www-redirect",
+    "match": {
+        "response": {
+            "code": 301,
+            "redirect_preserve_uri": true,
+            "redirect_uri": "https://cleanupp.ai"
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "cleanupp-www-redirect",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "cleanupp",
+        "redirect",
+        "int"
+    ],
+    "servers": [
+        "host:www.cleanupp.ai"
+    ]
+}

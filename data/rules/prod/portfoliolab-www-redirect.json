@@ -1,0 +1,26 @@
+{
+    "id": "portfoliolab-www-redirect",
+    "match": {
+        "response": {
+            "code": 301,
+            "redirect_preserve_uri": true,
+            "redirect_uri": "https://portfoliolab.co.uk",
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "portfoliolab-www-redirect",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "portfoliolab-site-live",
+        "redirect",
+        "prod"
+    ],
+    "servers": [
+        "host:www.portfoliolab.co.uk"
+    ]
+}
