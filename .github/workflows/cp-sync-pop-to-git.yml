@@ -189,6 +189,18 @@ jobs:
           echo "::error::Need secrets.CP_API_USER+CP_API_PASSWD (preferred), or CP_API_TOKEN, to call ${CP_URL}"
           exit 1
 
+      # Data comes from main (checked out above), but the tool is built from
+      # this workflow's own commit, so a dispatch from a branch runs that
+      # branch's tool with the flags its workflow passes. cmd/ is put back
+      # afterwards so the PR only ever carries data/. On main this is a no-op.
+      - name: Build cp-sync-pop from the workflow commit
+        run: |
+          set -euo pipefail
+          git checkout "${GITHUB_SHA}" -- cmd/cp-sync-pop
+          go build -o "${RUNNER_TEMP}/cp-sync-pop" ./cmd/cp-sync-pop
+          git checkout HEAD -- cmd/cp-sync-pop
+          git status --porcelain -- cmd/
+
       - name: Sync from control plane
         id: sync
         env:
@@ -199,7 +211,7 @@ jobs:
           [ "${DRY_RUN}" = "true" ] && FLAGS+=(-dry-run)
           [ "${ALLOW_MASS_PRUNE}" = "true" ] && FLAGS+=(-allow-mass-prune)
           echo "POP=${POP_ID} env=${ENV_PROFILE} cp=${CP_URL} dry_run=${DRY_RUN} auto_merge=${AUTO_MERGE} max_prune=${MAX_PRUNE} allow_mass_prune=${ALLOW_MASS_PRUNE}"
-          go run ./cmd/cp-sync-pop \
+          "${RUNNER_TEMP}/cp-sync-pop" \
             -cp-url "${CP_URL}" \
             -token "${CP_TOKEN}" \
             -pop "${POP_ID}" \
