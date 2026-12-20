@@ -22,11 +22,20 @@ ens6: Could not fill netlink message: Operation not supported
 ens6: The interface entered the failed state frequently, refusing to reconfigure it automatically.
 ```
 
-Existing connections keep working for a few minutes and then the host is
-unreachable until it is rebooted from the IONOS console. Why networkd fails on
-restart is not known. The needrestart override on lon1
-(`50-lon1-no-networkd.conf`) does not prevent this: the restart comes from the
-package script, not from needrestart.
+Existing connections keep working until the DHCP lease (about 10 minutes)
+lapses, and then the host is unreachable until it is rebooted from the IONOS
+console. The needrestart override on lon1 (`50-lon1-no-networkd.conf`) does not
+prevent this: the restart comes from the package script, not from needrestart.
+
+**Cause, found and fixed 2026-12-18:** a hand-made route to the k3s origin
+(`193.237.176.232`, `mtu lock 1340 advmss 1300`, set by two unit files since
+Aug 2026). networkd treated it as foreign, failed to remove it on restart and
+marked `ens6` failed. The route is now in networkd's own config, managed by
+`diy-tax-return-infra/ansible/lon1-hardening.yml`, and a networkd restart on
+lon1 was tested clean. Record:
+`diy-tax-return-infra/docs/incidents/2026-12-18-lon1-networkd-foreign-route.md`.
+Releases still don't upgrade OS packages, and network changes on lon1 still
+belong in a failover window.
 
 ## Upgrading a host
 
