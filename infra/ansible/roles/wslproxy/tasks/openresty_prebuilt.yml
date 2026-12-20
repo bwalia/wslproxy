@@ -92,7 +92,7 @@
       --exclude='/nginx/logs/' \
       --exclude='/nginx/IP2LOCATION-*.BIN' \
       "$STAGING/openresty/" "$PREFIX/"
-    # conf/ html/ logs/ are excluded above so a live host's files survive.
+    # conf/ html/ logs/ are excluded above so files on a live host survive.
     # A fresh host still needs the directories and the stock conf files
     # (nginx.conf.j2 includes mime.types): seed them, never overwrite.
     mkdir -p "$PREFIX/nginx/conf" "$PREFIX/nginx/html" "$PREFIX/nginx/logs"
