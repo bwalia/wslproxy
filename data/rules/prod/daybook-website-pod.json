@@ -5,7 +5,7 @@
             "backends": [
                 {
                     "address": "193.237.176.232:8888",
-                    "label": "193.237.176.232:8888 k3s1 traefik-edge entry; routes daybook.co.uk and int./test./acc.daybook.co.uk by Host to the daybook-website ring pods (namespaces daybook-website, daybook-website-\u003cring\u003e)",
+                    "label": "193.237.176.232:8888 k3s1 traefik entry (home); routes int./test./acc.daybook.co.uk by Host to the daybook-website-<ring> pods. daybook.co.uk (prod) uses daybook-website-prod-edge",
                     "weight": 100
                 }
             ],
@@ -30,7 +30,6 @@
         "prod"
     ],
     "servers": [
-        "host:daybook.co.uk",
         "host:int.daybook.co.uk",
         "host:test.daybook.co.uk",
         "host:acc.daybook.co.uk"
