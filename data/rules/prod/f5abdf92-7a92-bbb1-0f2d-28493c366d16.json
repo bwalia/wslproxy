@@ -1,0 +1,31 @@
+{
+    "created_at": 1782824762,
+    "id": "f5abdf92-7a92-bbb1-0f2d-28493c366d16",
+    "match": {
+        "response": {
+            "allow": true,
+            "auto_redirect_https": false,
+            "backends": {},
+            "code": 305,
+            "is_consul": false,
+            "redirect_uri": "vpnhh.workstation.co.uk:18384",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "jwt_token_validation": "equals",
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "kubepilot-k3s1-177-18384-8383",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": {},
+    "servers": [
+        "host:k3s1.diytaxreturn.co.uk"
+    ],
+    "version": 1
+}

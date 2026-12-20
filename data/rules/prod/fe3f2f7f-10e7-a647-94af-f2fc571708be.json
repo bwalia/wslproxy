@@ -1,0 +1,28 @@
+{
+    "created_at": 1788823677,
+    "id": "fe3f2f7f-10e7-a647-94af-f2fc571708be",
+    "match": {
+        "response": {
+            "allow": true,
+            "auto_redirect_https": false,
+            "code": 301,
+            "is_consul": false,
+            "redirect_uri": "https://workstationai.in/hi/",
+            "strip_path": false
+        },
+        "rules": {
+            "jwt_token_validation": "equals",
+            "path": "/",
+            "path_key": "equals"
+        }
+    },
+    "name": "workstation-website-org-s3-proxy-in",
+    "priority": 2,
+    "profile_id": "prod",
+    "rules_tags": {},
+    "servers": [
+        "host:www.workstationai.in",
+        "host:workstationai.in"
+    ],
+    "version": 1
+}

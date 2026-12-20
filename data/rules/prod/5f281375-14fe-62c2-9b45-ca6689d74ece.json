@@ -1,0 +1,46 @@
+{
+    "created_at": 1789494319,
+    "id": "5f281375-14fe-62c2-9b45-ca6689d74ece",
+    "match": {
+        "response": {
+            "allow": false,
+            "auto_redirect_https": false,
+            "backends": [
+                {
+                    "address": "http://origin-uk-001.pop0.uk:30086",
+                    "label": "v1",
+                    "weight": 60
+                },
+                {
+                    "address": "http://origin-uk-001.pop0.uk:30087",
+                    "label": "v2",
+                    "weight": 40
+                }
+            ],
+            "code": 305,
+            "is_consul": false,
+            "redirect_uri": "http://origin-uk-001.pop0.uk:30086",
+            "routing": {
+                "mode": "weighted"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "jwt_token_validation": "equals",
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "abtesting-split",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "abtesting",
+        "ab-split",
+        "jobshout-ab-testing"
+    ],
+    "servers": [
+        "host:abtesting.fictionally.org"
+    ],
+    "version": 1
+}
