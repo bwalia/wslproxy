@@ -6190,6 +6190,10 @@ local function read_request_args()
     return args
 end
 
+-- With CONFIG_WRITE_LOCK on (the CP), server/rule writes need the git → CP
+-- sync token; everything else is unaffected. See config_write_lock.lua.
+require("config_write_lock").enforce(settings)
+
 -- Determine the request method and call the appropriate function
 if ngx.req.get_method() == "GET" then
     handle_get_request(ngx.req.get_uri_args(), path_name)
