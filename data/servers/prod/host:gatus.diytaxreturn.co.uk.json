@@ -1,0 +1,30 @@
+{
+    "access_log": "logs/gatus.diytaxreturn.co.uk.access.log",
+    "cache_enabled": false,
+    "config": "YzJWeWRtVnlJSHNLSUNBZ0lDQWdiR2x6ZEdWdUlEZ3dPeUFnSXlCTWFYTjBaVzRnYjI0Z2NHOXlkQ0FvU0ZSVVVDa0tJQ0FnSUNBZ2MyVnlkbVZ5WDI1aGJXVWdaMkYwZFhNdVpHbDVkR0Y0Y21WMGRYSnVMbU52TG5Wck95QWdJeUJaYjNWeUlHUnZiV0ZwYmlCdVlXMWxDaUFnSUNBZ0lISnZiM1FnTDNaaGNpOTNkM2N2YUhSdGJEc2dJQ01nUkc5amRXMWxiblFnY205dmRDQmthWEpsWTNSdmNua0tJQ0FnSUNBZ2FXNWtaWGdnYVc1a1pYZ3VhSFJ0YkRzZ0lDTWdSR1ZtWVhWc2RDQnBibVJsZUNCbWFXeGxjd29nSUNBZ0lDQmhZMk5sYzNOZmJHOW5JR3h2WjNNdloyRjBkWE11WkdsNWRHRjRjbVYwZFhKdUxtTnZMblZyTG1GalkyVnpjeTVzYjJjN0lDQWpJRUZqWTJWemN5QnNiMmNnWm1sc1pTQnNiMk5oZEdsdmJnb2dJQ0FnSUNCbGNuSnZjbDlzYjJjZ2JHOW5jeTluWVhSMWN5NWthWGwwWVhoeVpYUjFjbTR1WTI4dWRXc3VaWEp5YjNJdWJHOW5PeUFnSXlCRmNuSnZjaUJzYjJjZ1ptbHNaU0JzYjJOaGRHbHZiZ29LQ2dvZ0lIMEtDaUFn",
+    "config_status": true,
+    "custom_headers": {},
+    "error_log": "logs/gatus.diytaxreturn.co.uk.error.log",
+    "id": "host:gatus.diytaxreturn.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
+    "profile_id": "prod",
+    "proxy_server_name": "gatus.diytaxreturn.co.uk",
+    "root": "/var/www/html",
+    "rules": "diytax-prod-origin-uk-003",
+    "server_name": "gatus.diytaxreturn.co.uk",
+    "ssl_auto_renew": true,
+    "ssl_email": "admin@diytaxreturn.co.uk",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false
+}
