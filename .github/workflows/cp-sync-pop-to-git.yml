@@ -4,11 +4,25 @@ name: Sync POP config from CP (Go → data/ → PR)
 #   1. Checks out latest main
 #   2. Runs cmd/cp-sync-pop (Go) to GET /api/configuration/export?pop_id=
 #   3. Writes/updates data/servers|rules|waf_*|secrets|access_profiles/<env>/ + data/cache/
-#   4. Opens a PR and merges it into main
+#   4. Opens a PR (and merges it into main when auto-merge is on)
+#
+# CP wins on every record it exports, and servers tagged with the POP that the
+# CP no longer exports are deleted from data/servers/. That makes CP the
+# source of truth for deletions too, so a server the edges serve must exist
+# on CP or this sync removes it from git. Safety stop: a run that would delete
+# more than max_prune servers deletes none, labels its PR do-not-merge and
+# never auto-merges (#1412 pruned 65 live diytaxreturn/cognoai servers the CP
+# export lacked). Re-run with allow_mass_prune to delete them on purpose.
+#
+# Scheduled daily for vars.CP_SYNC_SCHEDULED_POP (default pop0) / prod. The
+# scheduled run updates one rolling PR (branch cp-sync/<pop>-prod) and only
+# merges it if vars.CP_SYNC_SCHEDULED_AUTO_MERGE is 'true'.
 #
 # Does NOT pull from lon1 or S3 into CP. See infra/configuration/README.md.
 
 on:
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       pop_id:
@@ -43,21 +57,40 @@ on:
         required: false
         type: boolean
         default: true
+      max_prune:
+        description: "Most servers one run may delete; above this none are deleted and the PR is marked do-not-merge"
+        required: false
+        type: number
+        default: 10
+      allow_mass_prune:
+        description: "Delete every server CP no longer exports, however many (use after checking the list)"
+        required: false
+        type: boolean
+        default: false
+
+# inputs.* is empty on a scheduled run, so every value has a fallback here.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  POP_ID: ${{ inputs.pop_id || vars.CP_SYNC_SCHEDULED_POP || 'pop0' }}
+  ENV_PROFILE: ${{ inputs.env_profile || 'prod' }}
+  CP_URL: ${{ inputs.cp_url || 'https://cp.pop0.uk' }}
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+  AUTO_MERGE: ${{ (github.event_name == 'workflow_dispatch' && inputs.auto_merge) && 'true' || (github.event_name == 'schedule' && vars.CP_SYNC_SCHEDULED_AUTO_MERGE == 'true') && 'true' || 'false' }}
+  # format() so an explicit 0 (never delete) is not mistaken for unset.
+  MAX_PRUNE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.max_prune) || '10' }}
+  ALLOW_MASS_PRUNE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_prune && 'true' || 'false' }}
 
 concurrency:
-  group: cp-sync-pop-${{ inputs.pop_id }}-${{ inputs.env_profile }}
+  group: cp-sync-pop-${{ inputs.pop_id || vars.CP_SYNC_SCHEDULED_POP || 'pop0' }}-${{ inputs.env_profile || 'prod' }}
   cancel-in-progress: false
 
 permissions:
   contents: write
   pull-requests: write
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   sync:
-    name: "CP → data/ (${{ inputs.pop_id }})"
+    name: "CP → data/ (${{ inputs.pop_id || vars.CP_SYNC_SCHEDULED_POP || 'pop0' }})"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -84,7 +117,6 @@ jobs:
           LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
           LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
           BACKUP_LOGIN_CREDS: ${{ secrets.BACKUP_LOGIN_CREDS }}
-          CP_URL: ${{ inputs.cp_url }}
         run: |
           set -euo pipefail
           CP_URL="${CP_URL%/}"
@@ -161,63 +193,92 @@ jobs:
         id: sync
         env:
           CP_TOKEN: ${{ steps.token.outputs.token }}
-          CP_URL: ${{ inputs.cp_url }}
         run: |
           set -euo pipefail
-          DRY=()
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            DRY+=(-dry-run)
-          fi
+          FLAGS=(-max-prune "${MAX_PRUNE}")
+          [ "${DRY_RUN}" = "true" ] && FLAGS+=(-dry-run)
+          [ "${ALLOW_MASS_PRUNE}" = "true" ] && FLAGS+=(-allow-mass-prune)
+          echo "POP=${POP_ID} env=${ENV_PROFILE} cp=${CP_URL} dry_run=${DRY_RUN} auto_merge=${AUTO_MERGE} max_prune=${MAX_PRUNE} allow_mass_prune=${ALLOW_MASS_PRUNE}"
           go run ./cmd/cp-sync-pop \
             -cp-url "${CP_URL}" \
             -token "${CP_TOKEN}" \
-            -pop "${{ inputs.pop_id }}" \
-            -env "${{ inputs.env_profile }}" \
+            -pop "${POP_ID}" \
+            -env "${ENV_PROFILE}" \
             -data-dir data \
-            "${DRY[@]}" | tee /tmp/cp-sync-summary.json
-          echo "export_id=$(jq -r .export_id /tmp/cp-sync-summary.json)" >> "$GITHUB_OUTPUT"
-          echo "written_servers=$(jq -r '.written.servers // 0' /tmp/cp-sync-summary.json)" >> "$GITHUB_OUTPUT"
+            "${FLAGS[@]}" | tee /tmp/cp-sync-summary.json
+          S=/tmp/cp-sync-summary.json
+          BLOCKED="$(jq -r '.prune_blocked // false' "$S")"
+          LABELS="cp-sync,automated"
+          [ "$BLOCKED" = "true" ] && LABELS="cp-sync,automated,do-not-merge"
+          {
+            echo "export_id=$(jq -r .export_id "$S")"
+            echo "written_servers=$(jq -r '.written.servers // 0' "$S")"
+            echo "prune_blocked=${BLOCKED}"
+            echo "labels=${LABELS}"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$BLOCKED" = "true" ]; then
+            echo "::warning::CP export lacks $(jq '.prune_candidates | length' "$S") servers tagged ${POP_ID} (max_prune=${MAX_PRUNE}); none deleted. Add them to CP, or re-run with allow_mass_prune if they are really retired."
+          fi
+          # Markdown for the PR body: what was deleted, or what would have been.
+          {
+            echo "deletions<<CPSYNC_EOF"
+            if [ "$BLOCKED" = "true" ]; then
+              echo "### :no_entry: Deletion blocked: do not merge without checking"
+              echo
+              echo "The CP export lacks **$(jq '.prune_candidates | length' "$S")** servers tagged \`${POP_ID}\`, more than \`max_prune=${MAX_PRUNE}\`, so **none were deleted** here. Either add them to the CP (it is the source of truth), or re-run with \`allow_mass_prune\` if they are retired."
+              echo
+              jq -r '.prune_candidates[] | "- `\(.)`"' "$S"
+            elif [ "$(jq '.removed_server_ids | length' "$S")" -gt 0 ]; then
+              echo "### Servers deleted (no longer exported by the CP)"
+              echo
+              jq -r '.removed_server_ids[] | "- `\(.)`"' "$S"
+            else
+              echo "No servers deleted."
+            fi
+            echo "CPSYNC_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Dry-run stop
-        if: ${{ inputs.dry_run == true || inputs.dry_run == 'true' }}
+        if: ${{ env.DRY_RUN == 'true' }}
         run: |
           echo "::notice::dry_run — no PR created"
           cat /tmp/cp-sync-summary.json
 
       - name: Create pull request
         id: pr
-        if: ${{ inputs.dry_run != true && inputs.dry_run != 'true' }}
+        if: ${{ env.DRY_RUN != 'true' }}
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           base: main
-          branch: cp-sync/${{ inputs.pop_id }}-${{ inputs.env_profile }}
+          branch: cp-sync/${{ env.POP_ID }}-${{ env.ENV_PROFILE }}
           delete-branch: true
-          title: "config(${{ inputs.pop_id }}): sync from CP ${{ steps.sync.outputs.export_id }}"
-          commit-message: "config(${{ inputs.pop_id }}): sync servers/rules from cp.pop0.uk"
+          title: "config(${{ env.POP_ID }}): sync from CP ${{ steps.sync.outputs.export_id }}"
+          commit-message: "config(${{ env.POP_ID }}): sync servers/rules from cp.pop0.uk"
           body: |
             ## CP → git sync
 
-            Control plane (`${{ inputs.cp_url }}`) is SoT. This PR was opened by
+            Control plane (`${{ env.CP_URL }}`) is SoT. This PR was opened by
             [Sync POP config from CP](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
 
             | Field | Value |
             |-------|-------|
-            | POP | `${{ inputs.pop_id }}` |
-            | Env | `${{ inputs.env_profile }}` |
+            | POP | `${{ env.POP_ID }}` |
+            | Env | `${{ env.ENV_PROFILE }}` |
             | Export ID | `${{ steps.sync.outputs.export_id }}` |
             | Tool | `cmd/cp-sync-pop` |
 
-            Trees updated under `data/{servers,rules,waf_policies,waf_rules,secrets,access_profiles}/${{ inputs.env_profile }}/` and `data/cache/`.
-            Servers no longer tagged `${{ inputs.pop_id }}` on CP (or removed) are deleted from `data/servers/`.
-          labels: |
-            cp-sync
-            automated
+            Trees updated under `data/{servers,rules,waf_policies,waf_rules,secrets,access_profiles}/${{ env.ENV_PROFILE }}/` and `data/cache/`.
+            Servers no longer tagged `${{ env.POP_ID }}` on CP (or removed) are deleted from `data/servers/`, at most `max_prune` (${{ env.MAX_PRUNE }}) per run.
+
+            ${{ steps.sync.outputs.deletions }}
+          labels: ${{ steps.sync.outputs.labels }}
 
       - name: Merge PR into main
         if: >-
-          (inputs.dry_run != true && inputs.dry_run != 'true') &&
-          (inputs.auto_merge == true || inputs.auto_merge == 'true') &&
+          env.DRY_RUN != 'true' &&
+          env.AUTO_MERGE == 'true' &&
+          steps.sync.outputs.prune_blocked != 'true' &&
           steps.pr.outputs.pull-request-number != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

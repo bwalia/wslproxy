@@ -95,7 +95,7 @@ add/update only.
 | Piece | Role |
 |-------|------|
 | [`cmd/cp-sync-pop`](../../cmd/cp-sync-pop) | Go client: fetch CP export → write `data/` |
-| [`cp-sync-pop-to-git.yml`](../../.github/workflows/cp-sync-pop-to-git.yml) | Checkout main → Go sync → PR → merge |
+| [`cp-sync-pop-to-git.yml`](../../.github/workflows/cp-sync-pop-to-git.yml) | Checkout main → Go sync → PR → merge (daily + dispatch) |
 | `GET /api/configuration/export` | CP API ([`api/configuration_export.lua`](../../api/configuration_export.lua)) |
 | Secrets `CP_API_USER` + `CP_API_PASSWD` | Preferred — workflow mints a fresh JWT via `POST /api/user/login` before each sync |
 | Secret `CP_API_TOKEN` | Optional static JWT fallback |
@@ -118,6 +118,8 @@ go run ./cmd/cp-sync-pop -pop lon1 -env prod -dry-run
 - Always starts from latest `main` before writing.
 - PR branch `cp-sync/<pop>-<env>` replaced each run; merge is explicit.
 - Servers tagged with the POP but absent from the CP export are **removed** from `data/servers/<env>/`. Shared rules are not deleted if other servers still need them.
+- **Mass-prune stop:** a run that would remove more than `max_prune` servers (default 10) removes none, labels its PR `do-not-merge`, lists them in the PR body and never auto-merges. A large gap almost always means the CP export is incomplete: #1412 removed 65 live diytaxreturn/cognoai servers that are imported from the app repo and were never on the CP. Fix it on the CP (it is the source of truth), or re-run with `allow_mass_prune` if they really are retired.
+- **Schedule:** daily at 06:17 UTC for `vars.CP_SYNC_SCHEDULED_POP` (default `pop0`) / `prod`, updating the one rolling PR. It merges itself only when `vars.CP_SYNC_SCHEDULED_AUTO_MERGE` is `true` and the stop did not trip.
 - Delivery `push_repo_data: auto` still skips lon1/pop0 so routine code deploys do not clobber live edges; use **Deploy POP config** (or `push_repo_data=always`) when applying git → edge.
 
 ---
