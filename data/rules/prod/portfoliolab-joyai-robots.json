@@ -1,0 +1,23 @@
+{
+    "id": "portfoliolab-joyai-robots",
+    "match": {
+        "response": {
+            "code": 200,
+            "message": "VXNlci1hZ2VudDogKgpEaXNhbGxvdzogLwo="
+        },
+        "rules": {
+            "path": "/robots.txt",
+            "path_key": "equals"
+        }
+    },
+    "name": "portfoliolab-joyai-robots",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "portfoliolab-joyai",
+        "prod"
+    ],
+    "servers": [
+        "host:joyai.portfoliolab.co.uk"
+    ]
+}

@@ -1,0 +1,36 @@
+{
+    "id": "portfoliolab-joyai-k3s1",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "193.237.176.232:8888",
+                    "label": "k3s1 Traefik (traefik-edge); routes by Host header to the Joy AI dashboard and API Ingresses (portfoliolab-joyai-*)",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "193.237.176.232:8888",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "portfoliolab-joyai-k3s1",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "portfoliolab-joyai",
+        "opsapi",
+        "prod"
+    ],
+    "servers": [
+        "host:joyai.portfoliolab.co.uk",
+        "host:joyai-api.portfoliolab.co.uk"
+    ]
+}

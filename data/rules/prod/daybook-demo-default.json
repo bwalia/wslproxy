@@ -5,7 +5,7 @@
             "backends": [
                 {
                     "address": "193.237.176.232:8888",
-                    "label": "193.237.176.232:8888 k3s1 traefik-edge entry; routes demo(-api).daybook.co.uk by Host header",
+                    "label": "193.237.176.232:8888 k3s1 traefik entry (home); routes int/test/acc-demo(-api).daybook.co.uk by Host header. Prod demo: daybook-demo-prod-edge",
                     "weight": 100
                 }
             ],
@@ -30,8 +30,6 @@
         "prod"
     ],
     "servers": [
-        "host:demo.daybook.co.uk",
-        "host:demo-api.daybook.co.uk",
         "host:int-demo.daybook.co.uk",
         "host:int-demo-api.daybook.co.uk",
         "host:test-demo.daybook.co.uk",

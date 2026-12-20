@@ -1,0 +1,26 @@
+{
+    "id": "ukbuytoletmortgage-www-redirect",
+    "match": {
+        "response": {
+            "code": 301,
+            "redirect_preserve_uri": true,
+            "redirect_uri": "https://ukbuytoletmortgage.com",
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "ukbuytoletmortgage-www-redirect",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "ukbuytoletmortgage-web-live",
+        "redirect",
+        "prod"
+    ],
+    "servers": [
+        "host:www.ukbuytoletmortgage.com"
+    ]
+}

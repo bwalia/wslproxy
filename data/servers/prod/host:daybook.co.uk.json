@@ -3,7 +3,7 @@
     "cache_enabled": true,
     "cache_ttl": "3600",
     "config_status": true,
-    "custom_headers": {},
+    "custom_headers": [],
     "error_log": "logs/daybook.co.uk.error.log",
     "id": "host:daybook.co.uk",
     "index": "index.html",
@@ -18,9 +18,14 @@
         "pop0"
     ],
     "profile_id": "prod",
-    "proxy_server_name": "daybook.co.uk",
+    "proxy_server_name": "prod-edge.daybook.co.uk",
+    "proxy_timeouts": {
+        "connect_timeout": "3",
+        "read_timeout": "10",
+        "send_timeout": "10"
+    },
     "root": "/var/www/html",
-    "rules": "daybook-website-pod",
+    "rules": "daybook-website-prod-edge",
     "server_name": "daybook.co.uk",
     "ssl_auto_renew": true,
     "ssl_email": "admin@opsapi.org",

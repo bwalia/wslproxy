@@ -1,0 +1,31 @@
+{
+    "access_log": "logs/front.dev.workstation.co.uk.access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": [],
+    "error_log": "logs/front.dev.workstation.co.uk.error.log",
+    "id": "host:front.dev.workstation.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "on_demand_ask_url": "https://int-opsapi.workstation.co.uk/api/v2/public/devpods/hosts/check",
+    "profile_id": "prod",
+    "proxy_server_name": "front.dev.workstation.co.uk",
+    "proxy_timeouts": {
+        "connect_timeout": "5",
+        "read_timeout": "3600",
+        "send_timeout": "3600"
+    },
+    "root": "/var/www/html",
+    "rules": "devpods-k3s1",
+    "server_name": "front.dev.workstation.co.uk",
+    "ssl_auto_renew": true,
+    "ssl_email": "admin@opsapi.org",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false
+}

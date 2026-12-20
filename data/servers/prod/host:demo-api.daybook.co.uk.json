@@ -2,7 +2,7 @@
     "access_log": "logs/demo-api.daybook.co.uk.access.log",
     "cache_enabled": false,
     "config_status": true,
-    "custom_headers": {},
+    "custom_headers": [],
     "error_log": "logs/demo-api.daybook.co.uk.error.log",
     "id": "host:demo-api.daybook.co.uk",
     "index": "index.html",
@@ -18,8 +18,13 @@
     ],
     "profile_id": "prod",
     "proxy_server_name": "demo-api.daybook.co.uk",
+    "proxy_timeouts": {
+        "connect_timeout": "3",
+        "read_timeout": "60",
+        "send_timeout": "60"
+    },
     "root": "/var/www/html",
-    "rules": "daybook-demo-default",
+    "rules": "daybook-demo-prod-edge",
     "server_name": "demo-api.daybook.co.uk",
     "ssl_auto_renew": true,
     "ssl_email": "admin@opsapi.org",
