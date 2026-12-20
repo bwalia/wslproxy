@@ -8,7 +8,7 @@ name: Sync git main to CP (servers + rules)
 #     in which case nothing is deleted and the run fails with the list.
 #
 # Runs on every merge to main that touches that data, nightly to heal drift,
-# and on dispatch. Push/scheduled runs only write when the repo variable
+# and on dispatch; pull requests get a dry run showing what they would change. Push/scheduled runs only write when the repo variable
 # GIT_TO_CP_MODE is "apply"; otherwise they plan (dry run). Turn it on after
 # the CP has CONFIG_WRITE_LOCK + CONFIG_SYNC_TOKEN (api/config_write_lock.lua)
 # and a dispatch dry run looks right.
@@ -19,6 +19,13 @@ name: Sync git main to CP (servers + rules)
 on:
   push:
     branches: [main]
+    paths:
+      - "data/servers/prod/**"
+      - "data/rules/prod/**"
+      - "cmd/git-to-cp/**"
+      - ".github/workflows/git-to-cp-sync.yml"
+  # Always a dry run: shows a PR's effect on the CP before it merges.
+  pull_request:
     paths:
       - "data/servers/prod/**"
       - "data/rules/prod/**"
@@ -42,8 +49,9 @@ on:
         default: false
 
 concurrency:
-  group: git-to-cp-prod
-  cancel-in-progress: false
+  # PR dry runs don't queue behind (or block) real syncs.
+  group: git-to-cp-${{ github.event_name == 'pull_request' && github.head_ref || 'prod' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -51,8 +59,9 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   CP_URL: https://cp.pop0.uk
-  # Dispatch: the inputs. Push/schedule: apply only when GIT_TO_CP_MODE=apply.
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.GIT_TO_CP_MODE == 'apply' && 'false' || 'true') }}
+  # PRs: always a dry run. Dispatch: the input. Push/schedule: apply only when
+  # GIT_TO_CP_MODE=apply.
+  DRY_RUN: ${{ github.event_name == 'pull_request' && 'true' || github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.GIT_TO_CP_MODE == 'apply' && 'false' || 'true') }}
   MAX_DELETE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.max_delete) || '10' }}
   ALLOW_MASS_DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_delete && 'true' || 'false' }}
 
