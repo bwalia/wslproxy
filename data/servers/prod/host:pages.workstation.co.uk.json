@@ -21,10 +21,6 @@
             "statement": "a5a1e311-1323-04be-805a-9e4bd9836de2"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "workstation-website.s3-website.eu-west-2.amazonaws.com",

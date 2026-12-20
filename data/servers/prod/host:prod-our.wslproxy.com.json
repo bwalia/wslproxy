@@ -15,10 +15,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost:3099",
     "proxy_server_name": "prod-our.wslproxy.com",

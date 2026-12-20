@@ -28,10 +28,6 @@
     ],
     "locations": {},
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "podinfo.pop0.uk",

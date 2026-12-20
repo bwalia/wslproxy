@@ -15,10 +15,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://127.0.0.1:32158",
     "proxy_server_name": "test-pages.workstation.co.uk",
