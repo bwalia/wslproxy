@@ -1,0 +1,198 @@
+name: Sync git main to CP (servers + rules)
+
+# wslproxy `main` is the source of truth for servers and rules. This pushes
+# data/{rules,servers}/prod/ to cp.pop0.uk, which publishes to every POP
+# (cp-edge-gitops). Each run is a full reconcile (cmd/git-to-cp):
+#   - every git record is imported verbatim (POST /api/projects/import);
+#   - CP records git lacks are deleted, unless more than max_delete per kind,
+#     in which case nothing is deleted and the run fails with the list.
+#
+# Runs on every merge to main that touches that data, nightly to heal drift,
+# and on dispatch; pull requests get a dry run showing what they would change. Push/scheduled runs only write when the repo variable
+# GIT_TO_CP_MODE is "apply"; otherwise they plan (dry run). Turn it on after
+# the CP has CONFIG_WRITE_LOCK + CONFIG_SYNC_TOKEN (api/config_write_lock.lua)
+# and a dispatch dry run looks right.
+#
+# Secrets: CP_API_USER + CP_API_PASSWD (or CP_API_TOKEN) for the admin API,
+# CONFIG_SYNC_TOKEN for the CP write lock (same value as the CP's env_vars).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/servers/prod/**"
+      - "data/rules/prod/**"
+      - "cmd/git-to-cp/**"
+      - ".github/workflows/git-to-cp-sync.yml"
+  # Always a dry run: shows a PR's effect on the CP before it merges.
+  pull_request:
+    paths:
+      - "data/servers/prod/**"
+      - "data/rules/prod/**"
+      - "cmd/git-to-cp/**"
+      - ".github/workflows/git-to-cp-sync.yml"
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Plan only: read the CP, write nothing"
+        type: boolean
+        default: true
+      max_delete:
+        description: "Most CP records one run may delete per kind; above this none are deleted"
+        type: number
+        default: 10
+      allow_mass_delete:
+        description: "Delete every CP record git lacks, however many (check a dry run first)"
+        type: boolean
+        default: false
+
+concurrency:
+  # PR dry runs don't queue behind (or block) real syncs.
+  group: git-to-cp-${{ github.event_name == 'pull_request' && github.head_ref || 'prod' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CP_URL: https://cp.pop0.uk
+  # PRs: always a dry run. Dispatch: the input. Push/schedule: apply only when
+  # GIT_TO_CP_MODE=apply.
+  DRY_RUN: ${{ github.event_name == 'pull_request' && 'true' || github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || (vars.GIT_TO_CP_MODE == 'apply' && 'false' || 'true') }}
+  MAX_DELETE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.max_delete) || '10' }}
+  ALLOW_MASS_DELETE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_mass_delete && 'true' || 'false' }}
+
+jobs:
+  sync:
+    name: "main → cp.pop0.uk (prod)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Prefer CP_API_USER + CP_API_PASSWD → mint a fresh JWT each run.
+      # Optional: CP_API_TOKEN (static). Legacy: LOGIN_* / BACKUP_LOGIN_CREDS.
+      - name: Resolve CP API token
+        id: token
+        env:
+          CP_API_USER: ${{ secrets.CP_API_USER }}
+          CP_API_PASSWD: ${{ secrets.CP_API_PASSWD }}
+          CP_API_TOKEN: ${{ secrets.CP_API_TOKEN }}
+          LOGIN_EMAIL: ${{ secrets.LOGIN_EMAIL }}
+          LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
+          BACKUP_LOGIN_CREDS: ${{ secrets.BACKUP_LOGIN_CREDS }}
+          CP_URL: ${{ env.CP_URL }}
+        run: |
+          set -euo pipefail
+          CP_URL="${CP_URL%/}"
+
+          mint_jwt() {
+            local email="$1" pass="$2" label="$3"
+            local body resp code tok
+            body="$(jq -n --arg e "$email" --arg p "$pass" '{email:$e,password:$p}')"
+            resp="$(mktemp)"
+            code="$(curl -sS -o "$resp" -w '%{http_code}' --connect-timeout 15 --max-time 45 \
+              -X POST "${CP_URL}/api/user/login" \
+              -H 'Content-Type: application/json' \
+              -d "$body")"
+            echo "POST ${CP_URL}/api/user/login (${label}) as ${email} → HTTP ${code}"
+            if [ "$code" != "200" ]; then
+              echo "::error::CP login failed HTTP ${code}: $(head -c 400 "$resp")"
+              exit 1
+            fi
+            # Login body is { data: { accessToken, user, instance }, status }
+            tok="$(jq -r '
+              (.data.accessToken // .accessToken // .data.token // .token // empty)
+              | if type == "string" and length > 0 then . else empty end
+            ' "$resp")"
+            if [ -z "$tok" ] || [ "$tok" = "null" ]; then
+              echo "::error::Login 200 but no accessToken"
+              exit 1
+            fi
+            case "$tok" in
+              *$'\n'*)
+                echo "::error::Token extract returned multi-line value (wrong jq path)"
+                exit 1
+                ;;
+            esac
+            echo "::add-mask::${tok}"
+            {
+              echo "token<<EOF"
+              printf '%s\n' "$tok"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "Minted JWT via /api/user/login (${label})"
+          }
+
+          if [ -n "${CP_API_USER}" ] && [ -n "${CP_API_PASSWD}" ]; then
+            mint_jwt "$CP_API_USER" "$CP_API_PASSWD" "CP_API_USER"
+            exit 0
+          fi
+
+          if [ -n "${CP_API_TOKEN}" ]; then
+            echo "::add-mask::${CP_API_TOKEN}"
+            echo "token=${CP_API_TOKEN}" >> "$GITHUB_OUTPUT"
+            echo "Using secrets.CP_API_TOKEN (static; prefer CP_API_USER+CP_API_PASSWD)"
+            exit 0
+          fi
+
+          email=""; pass=""
+          if [ -n "${LOGIN_EMAIL}" ] && [ -n "${LOGIN_PASSWORD}" ]; then
+            email="$LOGIN_EMAIL"
+            pass="$LOGIN_PASSWORD"
+            mint_jwt "$email" "$pass" "LOGIN_EMAIL"
+            exit 0
+          elif [ -n "${BACKUP_LOGIN_CREDS}" ]; then
+            email="$(printf '%s' "$BACKUP_LOGIN_CREDS" | jq -r '.ADMIN_EMAIL // .email // empty')"
+            pass="$(printf '%s' "$BACKUP_LOGIN_CREDS" | jq -r '.ADMIN_PASSWORD // .password // empty')"
+            if [ -n "$email" ] && [ -n "$pass" ]; then
+              mint_jwt "$email" "$pass" "BACKUP_LOGIN_CREDS"
+              exit 0
+            fi
+          fi
+
+          echo "::error::Need secrets.CP_API_USER+CP_API_PASSWD (preferred), or CP_API_TOKEN, to call ${CP_URL}"
+          exit 1
+
+      - name: Reconcile CP with main
+        env:
+          CP_TOKEN: ${{ steps.token.outputs.token }}
+          CONFIG_SYNC_TOKEN: ${{ secrets.CONFIG_SYNC_TOKEN }}
+        run: |
+          set -uo pipefail
+          FLAGS=(-env prod -data-dir data -max-delete "${MAX_DELETE}")
+          [ "${DRY_RUN}" = "true" ] && FLAGS+=(-dry-run)
+          [ "${ALLOW_MASS_DELETE}" = "true" ] && FLAGS+=(-allow-mass-delete)
+          if [ "${DRY_RUN}" != "true" ] && [ -z "${CONFIG_SYNC_TOKEN}" ]; then
+            echo "::warning::CONFIG_SYNC_TOKEN is not set: fine while the CP write lock is off, refused (423) once it is on."
+          fi
+          echo "dry_run=${DRY_RUN} max_delete=${MAX_DELETE} allow_mass_delete=${ALLOW_MASS_DELETE}"
+          go run ./cmd/git-to-cp -cp-url "${CP_URL}" "${FLAGS[@]}" > summary.json
+          rc=$?
+          cat summary.json
+          {
+            MODE="applied"; [ "${DRY_RUN}" = "true" ] && MODE="dry run: nothing written"
+            echo "### main → cp.pop0.uk (${MODE})"
+            echo
+            echo "| Kind | In git | On CP | Imported | Deleted | Delete blocked |"
+            echo "|---|---|---|---|---|---|"
+            jq -r '.kinds[]? | "| \(.kind) | \(.in_git) | \(.on_cp) | \(.imported) | \(.deleted|length) | \((.delete_blocked // [])|length) |"' summary.json
+            for k in servers rules; do
+              n=$(jq -r --arg k "$k" '[.kinds[]? | select(.kind==$k) | .deleted[]] | length' summary.json)
+              [ "${n:-0}" -gt 0 ] && { echo; echo "**${k} deleted from the CP:**"; jq -r --arg k "$k" '.kinds[] | select(.kind==$k) | .deleted[] | "- `\(.)`"' summary.json; }
+              b=$(jq -r --arg k "$k" '[.kinds[]? | select(.kind==$k) | (.delete_blocked // [])[]] | length' summary.json)
+              [ "${b:-0}" -gt 0 ] && { echo; echo "**${k} on the CP but not in git (not deleted):**"; jq -r --arg k "$k" '.kinds[] | select(.kind==$k) | .delete_blocked[] | "- `\(.)`"' summary.json; }
+            done
+            true
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = "3" ]; then
+            echo "::error::More than ${MAX_DELETE} CP records per kind are not in git, so none were deleted (list in the job summary). Add them to git, or re-run with allow_mass_delete if they should go."
+          fi
+          exit "$rc"
