@@ -2,6 +2,14 @@
 // plane (cp.pop0.uk) and writes it into the repo data/ tree (servers, rules,
 // waf_*, secrets). CP is the source of truth; this tool only pulls.
 //
+// CP wins on every record it exports, and a server tagged with the POP that
+// the CP no longer exports is deleted. Deletions are capped (-max-prune):
+// a run that would delete more servers than that deletes none of them and
+// reports prune_blocked, because a mass prune almost always means the CP
+// export is incomplete, not that the hosts were retired (#1412 deleted 65
+// live diytaxreturn/cognoai servers that way). Pass -allow-mass-prune to
+// carry out a large deletion on purpose.
+//
 //	CP_TOKEN=… go run ./cmd/cp-sync-pop -pop lon1 -env prod -cp-url https://cp.pop0.uk
 package main
 
@@ -22,13 +30,15 @@ import (
 
 func main() {
 	var (
-		cpURL   = flag.String("cp-url", envOr("CP_URL", "https://cp.pop0.uk"), "Control plane base URL")
-		token   = flag.String("token", envOr("CP_TOKEN", ""), "Bearer JWT for CP admin API")
-		popID   = flag.String("pop", "", "POP id (required), e.g. lon1")
-		envName = flag.String("env", "prod", "env_profile / data/<env>/ directory")
-		dataDir = flag.String("data-dir", "data", "Repo data directory root")
-		dryRun  = flag.Bool("dry-run", false, "Print plan only; do not write files")
-		timeout = flag.Duration("timeout", 60*time.Second, "HTTP timeout")
+		cpURL          = flag.String("cp-url", envOr("CP_URL", "https://cp.pop0.uk"), "Control plane base URL")
+		token          = flag.String("token", envOr("CP_TOKEN", ""), "Bearer JWT for CP admin API")
+		popID          = flag.String("pop", "", "POP id (required), e.g. lon1")
+		envName        = flag.String("env", "prod", "env_profile / data/<env>/ directory")
+		dataDir        = flag.String("data-dir", "data", "Repo data directory root")
+		dryRun         = flag.Bool("dry-run", false, "Print plan only; do not write files")
+		timeout        = flag.Duration("timeout", 60*time.Second, "HTTP timeout")
+		maxPrune       = flag.Int("max-prune", 10, "Most servers one run may delete; above this none are deleted (prune_blocked)")
+		allowMassPrune = flag.Bool("allow-mass-prune", false, "Delete every server the CP no longer exports, however many")
 	)
 	flag.Parse()
 	if strings.TrimSpace(*popID) == "" {
@@ -46,7 +56,11 @@ func main() {
 		fatalf("manifest pop_id %q != requested %q", bundle.Manifest.PopID, *popID)
 	}
 
-	summary, err := applyBundle(*dataDir, *envName, *popID, bundle, *dryRun)
+	limit := *maxPrune
+	if *allowMassPrune {
+		limit = -1
+	}
+	summary, err := applyBundle(*dataDir, *envName, *popID, bundle, *dryRun, limit)
 	if err != nil {
 		fatalf("apply: %v", err)
 	}
@@ -155,6 +169,13 @@ type applySummary struct {
 	Written  map[string]int `json:"written"`
 	Removed  map[string]int `json:"removed"`
 	Skipped  map[string]int `json:"skipped_unchanged"`
+	// RemovedIDs lists the servers deleted (or, in a dry run, to be deleted).
+	RemovedIDs []string `json:"removed_server_ids"`
+	// PruneBlocked: more servers would have been deleted than -max-prune
+	// allows, so none were. PruneCandidates lists them.
+	PruneBlocked    bool     `json:"prune_blocked"`
+	PruneCandidates []string `json:"prune_candidates,omitempty"`
+	MaxPrune        int      `json:"max_prune"`
 }
 
 func fetchExport(cpURL, token, popID, env string, timeout time.Duration) (*bundle, error) {
@@ -202,15 +223,19 @@ func truncate(s string, n int) string {
 	return s[:n] + "…"
 }
 
-func applyBundle(dataDir, env, popID string, b *bundle, dryRun bool) (*applySummary, error) {
+// applyBundle writes the export into dataDir and prunes POP servers the CP no
+// longer exports. maxPrune < 0 means no limit.
+func applyBundle(dataDir, env, popID string, b *bundle, dryRun bool, maxPrune int) (*applySummary, error) {
 	sum := &applySummary{
-		PopID:    popID,
-		Env:      env,
-		ExportID: b.Manifest.ExportID,
-		DryRun:   dryRun,
-		Written:  map[string]int{},
-		Removed:  map[string]int{},
-		Skipped:  map[string]int{},
+		PopID:      popID,
+		Env:        env,
+		ExportID:   b.Manifest.ExportID,
+		DryRun:     dryRun,
+		Written:    map[string]int{},
+		Removed:    map[string]int{},
+		Skipped:    map[string]int{},
+		RemovedIDs: []string{},
+		MaxPrune:   maxPrune,
 	}
 
 	kinds := []struct {
@@ -250,11 +275,27 @@ func applyBundle(dataDir, env, popID string, b *bundle, dryRun bool) (*applySumm
 	}
 
 	// Remove local servers tagged with this POP that are no longer exported.
-	removed, err := prunePOPServers(dataDir, env, popID, keepIDs["servers"], dryRun)
+	candidates, err := pruneCandidates(dataDir, env, popID, keepIDs["servers"])
 	if err != nil {
 		return nil, err
 	}
-	sum.Removed["servers"] = removed
+	if maxPrune >= 0 && len(candidates) > maxPrune {
+		sum.PruneBlocked = true
+		for _, c := range candidates {
+			sum.PruneCandidates = append(sum.PruneCandidates, c.id)
+		}
+		sum.Removed["servers"] = 0
+		return sum, nil
+	}
+	for _, c := range candidates {
+		if !dryRun {
+			if err := os.Remove(c.path); err != nil {
+				return nil, err
+			}
+		}
+		sum.RemovedIDs = append(sum.RemovedIDs, c.id)
+	}
+	sum.Removed["servers"] = len(candidates)
 
 	// Prune orphan rules/waf/secrets that were only referenced by removed
 	// POP-owned servers is left for a later pass — shared rules stay.
@@ -325,16 +366,20 @@ func normalizeJSON(b []byte) []byte {
 	return out
 }
 
-func prunePOPServers(dataDir, env, popID string, keep map[string]struct{}, dryRun bool) (int, error) {
+type pruneCandidate struct{ id, path string }
+
+// pruneCandidates lists local servers tagged with popID that the export does
+// not contain, sorted by file name. It deletes nothing.
+func pruneCandidates(dataDir, env, popID string, keep map[string]struct{}) ([]pruneCandidate, error) {
 	dir := filepath.Join(dataDir, "servers", env)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return 0, nil
+			return nil, nil
 		}
-		return 0, err
+		return nil, err
 	}
-	removed := 0
+	var out []pruneCandidate
 	var names []string
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
@@ -346,7 +391,7 @@ func prunePOPServers(dataDir, env, popID string, keep map[string]struct{}, dryRu
 		path := filepath.Join(dir, name)
 		raw, err := os.ReadFile(path)
 		if err != nil {
-			return removed, err
+			return nil, err
 		}
 		var rec map[string]any
 		if err := json.Unmarshal(raw, &rec); err != nil {
@@ -362,16 +407,9 @@ func prunePOPServers(dataDir, env, popID string, keep map[string]struct{}, dryRu
 		if _, ok := keep[id]; ok {
 			continue
 		}
-		if dryRun {
-			removed++
-			continue
-		}
-		if err := os.Remove(path); err != nil {
-			return removed, err
-		}
-		removed++
+		out = append(out, pruneCandidate{id: id, path: path})
 	}
-	return removed, nil
+	return out, nil
 }
 
 func popIDsContain(v any, popID string) bool {

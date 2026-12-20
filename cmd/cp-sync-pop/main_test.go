@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -36,7 +37,7 @@ func TestApplyBundleWritesCacheAndAccessProfiles(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &wrap); err != nil {
 		t.Fatal(err)
 	}
-	sum, err := applyBundle(dir, "prod", "lon1", &wrap.Data, false)
+	sum, err := applyBundle(dir, "prod", "lon1", &wrap.Data, false, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,5 +59,85 @@ func TestOldExportWithoutNewKindsStillDecodes(t *testing.T) {
 	}
 	if len(wrap.Data.Cache) != 0 || len(wrap.Data.AccessProfiles) != 0 {
 		t.Fatal("expected empty new kinds")
+	}
+}
+
+// writeServer drops a server JSON tagged with pops into dir/servers/prod.
+func writeServer(t *testing.T, dir, id string, pops ...string) string {
+	t.Helper()
+	p := filepath.Join(dir, "servers", "prod", sanitizeID(id)+".json")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(map[string]any{"id": id, "pop_ids": pops})
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+func TestPruneDeletesServersCPNoLongerExports(t *testing.T) {
+	dir := t.TempDir()
+	keep := writeServer(t, dir, "host:kept.example", "pop0")
+	gone := writeServer(t, dir, "host:gone.example", "pop0")
+	other := writeServer(t, dir, "host:other-pop.example", "lon9")
+	b := &bundle{Servers: recordList{{"id": "host:kept.example", "pop_ids": []any{"pop0"}}}}
+
+	sum, err := applyBundle(dir, "prod", "pop0", b, false, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.PruneBlocked || sum.Removed["servers"] != 1 || len(sum.RemovedIDs) != 1 || sum.RemovedIDs[0] != "host:gone.example" {
+		t.Fatalf("summary = %+v", sum)
+	}
+	if !exists(keep) || exists(gone) || !exists(other) {
+		t.Fatalf("kept=%v gone=%v other=%v", exists(keep), exists(gone), exists(other))
+	}
+}
+
+func TestMassPruneIsBlocked(t *testing.T) {
+	dir := t.TempDir()
+	var paths []string
+	for i := 0; i < 4; i++ {
+		paths = append(paths, writeServer(t, dir, fmt.Sprintf("host:s%d.example", i), "pop0"))
+	}
+	sum, err := applyBundle(dir, "prod", "pop0", &bundle{}, false, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sum.PruneBlocked || len(sum.PruneCandidates) != 4 || sum.Removed["servers"] != 0 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	for _, p := range paths {
+		if !exists(p) {
+			t.Fatalf("%s deleted despite prune_blocked", p)
+		}
+	}
+	// -allow-mass-prune (limit -1) deletes them all.
+	sum, err = applyBundle(dir, "prod", "pop0", &bundle{}, false, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.PruneBlocked || sum.Removed["servers"] != 4 {
+		t.Fatalf("summary = %+v", sum)
+	}
+	for _, p := range paths {
+		if exists(p) {
+			t.Fatalf("%s survived -allow-mass-prune", p)
+		}
+	}
+}
+
+func TestDryRunReportsButKeepsFiles(t *testing.T) {
+	dir := t.TempDir()
+	p := writeServer(t, dir, "host:gone.example", "pop0")
+	sum, err := applyBundle(dir, "prod", "pop0", &bundle{}, true, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Removed["servers"] != 1 || !exists(p) {
+		t.Fatalf("summary = %+v, exists=%v", sum, exists(p))
 	}
 }
