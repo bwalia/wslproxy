@@ -15,7 +15,7 @@
     ],
     "profile_id": "prod",
     "proxy_server_name": "www.gullycricket.app",
-    "rules": "fishers-prod-default",
+    "rules": "gullycricket-prod-vps005",
     "server_name": "www.gullycricket.app",
     "ssl_auto_renew": true,
     "ssl_email": "admin@gullycricket.app",

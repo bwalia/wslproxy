@@ -1,1 +1,33 @@
-{"servers":["host:gatus.diytaxreturn.co.uk","host:langfuse.diytaxreturn.co.uk","host:adminer.diytaxreturn.co.uk","host:opsapi.diytaxreturn.co.uk"],"rules_tags":["diytaxreturn","prod","cloud003"],"priority":1,"match":{"response":{"strip_path":false,"code":305,"routing":{"mode":"weighted"},"backends":[{"weight":100,"address":"origin-uk-003.pop0.uk:80","label":"cloud003-traefik-edge"}],"redirect_uri":"origin-uk-003.pop0.uk:80"},"rules":{"path_key":"starts_with","path":"\/"}},"id":"diytax-prod-cloud003","profile_id":"prod","name":"diytax-prod-cloud003"}
+{
+    "id": "diytax-prod-cloud003",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "77.68.126.63:80",
+                    "label": "cloud003-traefik-edge",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "77.68.126.63:80",
+            "routing": {
+                "mode": "weighted"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "diytax-prod-cloud003",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "diytaxreturn",
+        "prod",
+        "cloud003"
+    ],
+    "servers": {}
+}
