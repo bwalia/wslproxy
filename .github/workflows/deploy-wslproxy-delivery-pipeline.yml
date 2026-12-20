@@ -639,7 +639,9 @@ jobs:
       secrets_mode: vault_or_sops
       health_endpoint: "http://127.0.0.1:8099/health"
       health_check_mode: ssh
-      smoke_domain: "bru1.pop0.uk"
+      # Public smoke test off until the GCP firewall admits 80/443 and the
+      # bru1.pop0.uk certificate exists; then set "bru1.pop0.uk".
+      smoke_domain: ""
       docker_prune: false
       notify_success: true
       deploy_branch: ${{ github.event.inputs.DEPLOY_BRANCH || github.ref_name }}
