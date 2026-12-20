@@ -31,19 +31,8 @@ local function uuid_v4ish()
     }, "-")
 end
 
-local function pop_ids_include(server, pop_id)
-    local ids = server and server.pop_ids
-    if type(ids) ~= "table" then
-        return false
-    end
-    -- Support both array form and (legacy) map form.
-    for k, v in pairs(ids) do
-        if v == pop_id or (type(k) == "string" and k == pop_id and v) then
-            return true
-        end
-    end
-    return false
-end
+-- A server with no pop_ids is deployed on every POP.
+local pop_ids_include = Pops.server_on_pop
 
 local function add_rule_id(set, id)
     if type(id) == "string" and id ~= "" then

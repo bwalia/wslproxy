@@ -120,7 +120,7 @@ export default function ServersListPage() {
           if (ids.length === 0) {
             return (
               <span className="text-sm text-slate-600 dark:text-slate-400">
-                profile default
+                All POPs
               </span>
             );
           }

@@ -921,12 +921,18 @@ function _M.provision_for_server(opts)
         actions = cnames or {}
         skipped = cskipped or {}
     else
+        -- An untagged server is deployed on every POP, so it gets a
+        -- record per POP (down/maintenance POPs are skipped below, as
+        -- for explicit assignments).
         local pop_ids = server.pop_ids
-        if type(pop_ids) ~= "table" or #pop_ids == 0 then
+        if Pops.is_untagged(server) then
+            pop_ids = Pops.all_ids()
+        end
+        if #pop_ids == 0 then
             return nil, {
-                code = "no_pops_assigned",
+                code = "no_pops_defined",
                 message = "Server '" .. opts.server_id ..
-                    "' has no pop_ids assigned.  Assign at least one POP on the server form before provisioning DNS.",
+                    "' is deployed on all POPs, but no POPs are defined.  Create a POP before provisioning DNS.",
             }
         end
         -- BOTH mode → run the planner twice; A and AAAA → once.
