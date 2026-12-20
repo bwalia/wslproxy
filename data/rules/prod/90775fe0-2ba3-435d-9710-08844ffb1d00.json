@@ -1,0 +1,39 @@
+{
+    "_schema_version": 2,
+    "id": "90775fe0-2ba3-435d-9710-08844ffb1d00",
+    "match": {
+        "response": {
+            "allow": false,
+            "auto_redirect_https": false,
+            "backends": [
+                {
+                    "address": "vpnhh.workstation.co.uk:8888",
+                    "label": "vpnhh.workstation.co.uk:8888-origin",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "is_consul": false,
+            "redirect_uri": "vpnhh.workstation.co.uk:8888",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "jwt_token_validation": "header_jwt_token_validation",
+            "jwt_token_validation_key": "secret://b13dda69-5ca7-ccf9-0ff7-501d31a11df1#jwt_key",
+            "jwt_token_validation_value": "x-api-key",
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "ollama-diytaxreturn-jwt-auth",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": {},
+    "servers": [
+        "host:ollama.diytaxreturn.co.uk"
+    ],
+    "version": 1
+}

@@ -1,0 +1,31 @@
+{
+    "id": "daybook-website-pages",
+    "match": {
+        "response": {
+            "allow": true,
+            "auto_redirect_https": false,
+            "backends": {},
+            "code": 305,
+            "message": "",
+            "redirect_uri": "https://bwalia.github.io/daybook-website",
+            "routing": {
+                "mode": "weighted"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "daybook-website-pages",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "daybook",
+        "prod",
+        "pages",
+        "website"
+    ],
+    "servers": []
+}
