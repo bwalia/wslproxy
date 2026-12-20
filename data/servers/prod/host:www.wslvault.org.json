@@ -1,0 +1,35 @@
+{
+    "access_log": "logs/access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": {},
+    "dns_cname_target": "edge.pop0.uk",
+    "dns_record_type": "CNAME",
+    "error_log": "logs/error.log",
+    "id": "host:www.wslvault.org",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "profile_id": "prod",
+    "proxy_server_name": "prod-edge.wslvault.org",
+    "proxy_timeouts": {
+        "connect_timeout": "3",
+        "read_timeout": "10",
+        "send_timeout": "10"
+    },
+    "rate_limit_enabled": false,
+    "root": "/var/www/html",
+    "rules": [
+        "wslvault-www-prod-edge"
+    ],
+    "server_name": "www.wslvault.org",
+    "ssl_auto_renew": true,
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false,
+    "waf_enabled": false
+}

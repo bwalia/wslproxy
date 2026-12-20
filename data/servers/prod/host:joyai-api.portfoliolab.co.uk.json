@@ -1,0 +1,27 @@
+{
+    "access_log": "logs/joyai-api.portfoliolab.co.uk.access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": [],
+    "dns_cname_target": "edge.pop0.uk",
+    "error_log": "logs/joyai-api.portfoliolab.co.uk.error.log",
+    "id": "host:joyai-api.portfoliolab.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "profile_id": "prod",
+    "proxy_server_name": "joyai-api.portfoliolab.co.uk",
+    "root": "/var/www/html",
+    "rules": "portfoliolab-joyai-k3s1",
+    "server_name": "joyai-api.portfoliolab.co.uk",
+    "ssl_auto_renew": true,
+    "ssl_email": "balinder.walia@gmail.com",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false,
+    "waf_enabled": false
+}

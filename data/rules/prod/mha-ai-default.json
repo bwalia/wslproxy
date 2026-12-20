@@ -1,0 +1,40 @@
+{
+    "id": "mha-ai-default",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "193.237.176.232:8888",
+                    "label": "193.237.176.232:8888 k3s1 traefik entry (home); routes (int-)mha-ai(-api).fictionally.org and (int-)films-mha-ai.fictionally.org by Host header",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "193.237.176.232:8888",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "mha-ai-default",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "mha-ai",
+        "demo",
+        "prod"
+    ],
+    "servers": [
+        "host:int-mha-ai.fictionally.org",
+        "host:int-mha-ai-api.fictionally.org",
+        "host:mha-ai.fictionally.org",
+        "host:mha-ai-api.fictionally.org",
+        "host:int-films-mha-ai.fictionally.org",
+        "host:films-mha-ai.fictionally.org"
+    ]
+}

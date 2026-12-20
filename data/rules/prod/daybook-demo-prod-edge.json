@@ -1,0 +1,42 @@
+{
+    "id": "daybook-demo-prod-edge",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "77.68.21.34:80",
+                    "label": "vps005 (first choice): traefik-edge on :80 (hostNetwork) -> the demo API/dashboard pod on vps005 only (internalTrafficPolicy Local), with its own Postgres",
+                    "weight": 100
+                },
+                {
+                    "address": "77.68.126.63:80",
+                    "label": "cloud003 (standby, origin-uk-003): traefik-edge on :80 -> the demo copy on cloud003 only (own Postgres); used when vps005 fails",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "77.68.21.34:80",
+            "routing": {
+                "mode": "failover"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "daybook-demo-prod-edge",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "daybook",
+        "demo",
+        "prod",
+        "edge"
+    ],
+    "servers": [
+        "host:demo.daybook.co.uk",
+        "host:demo-api.daybook.co.uk"
+    ]
+}

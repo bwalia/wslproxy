@@ -1,0 +1,26 @@
+{
+    "id": "keynudge-www-redirect",
+    "match": {
+        "response": {
+            "code": 301,
+            "redirect_preserve_uri": true,
+            "redirect_uri": "https://keynudge.co.uk",
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "keynudge-www-redirect",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "keynudge-web-live",
+        "redirect",
+        "prod"
+    ],
+    "servers": [
+        "host:www.keynudge.co.uk"
+    ]
+}

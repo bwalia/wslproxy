@@ -1,0 +1,25 @@
+{
+    "access_log": "logs/int-pulse-api.fictionally.org.access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": [],
+    "error_log": "logs/int-pulse-api.fictionally.org.error.log",
+    "id": "host:int-pulse-api.fictionally.org",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "profile_id": "prod",
+    "proxy_server_name": "int-pulse-api.fictionally.org",
+    "root": "/var/www/html",
+    "rules": "pulse-default",
+    "server_name": "int-pulse-api.fictionally.org",
+    "ssl_auto_renew": true,
+    "ssl_email": "admin@opsapi.org",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false
+}

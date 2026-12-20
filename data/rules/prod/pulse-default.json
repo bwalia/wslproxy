@@ -1,0 +1,36 @@
+{
+    "id": "pulse-default",
+    "match": {
+        "response": {
+            "backends": [
+                {
+                    "address": "193.237.176.232:8888",
+                    "label": "193.237.176.232:8888 k3s1 traefik entry (home); routes int-pulse(-api).fictionally.org by Host header (int-pulse also serves on-demand company hosts <slug>.int-pulse.fictionally.org, X-Original-Host)",
+                    "weight": 100
+                }
+            ],
+            "code": 305,
+            "redirect_uri": "193.237.176.232:8888",
+            "routing": {
+                "mode": "least_conn"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "pulse-default",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "pulse",
+        "int",
+        "prod"
+    ],
+    "servers": [
+        "host:int-pulse.fictionally.org",
+        "host:int-pulse-api.fictionally.org"
+    ]
+}

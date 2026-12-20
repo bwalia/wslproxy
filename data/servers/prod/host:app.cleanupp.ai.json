@@ -1,0 +1,25 @@
+{
+    "access_log": "logs/app.cleanupp.ai.access.log",
+    "cache_enabled": false,
+    "config_status": true,
+    "custom_headers": [],
+    "error_log": "logs/app.cleanupp.ai.error.log",
+    "id": "host:app.cleanupp.ai",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "profile_id": "prod",
+    "proxy_server_name": "int-pulse.fictionally.org",
+    "root": "/var/www/html",
+    "rules": "pulse-default",
+    "server_name": "app.cleanupp.ai",
+    "ssl_auto_renew": true,
+    "ssl_email": "admin@opsapi.org",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false
+}
