@@ -617,9 +617,9 @@ jobs:
   # ──────────────────────────────────────────────────────
   # Stage 5c: Deploy Prod bru1 (bru1.pop0.uk, 207.175.19.167) — POP3,
   # Brussels, GCP europe-west1-c, ssh user `bwalia`. Dispatch-only: only
-  # TARGET_HOST=bru1.pop0.uk deploys it. Health is checked over SSH
-  # (127.0.0.1:8099/health) until the GCP firewall admits 80/443 and the
-  # bru1.pop0.uk certificate exists; then switch to external.
+  # TARGET_HOST=bru1.pop0.uk deploys it. Public health check, like pop0:
+  # 80/443 need the GCP firewall rule AND the wireguard_vpn_server role's
+  # nftables (a 2026-12-20 role run closed them again).
   # ──────────────────────────────────────────────────────
   deploy-prod-bru1:
     needs: [build-validate, deploy-int, test-int, deploy-test]
@@ -637,11 +637,9 @@ jobs:
       ssh_user: bwalia
       connection_mode: ssh_key
       secrets_mode: vault_or_sops
-      health_endpoint: "http://127.0.0.1:8099/health"
-      health_check_mode: ssh
-      # Public smoke test off until the GCP firewall admits 80/443 and the
-      # bru1.pop0.uk certificate exists; then set "bru1.pop0.uk".
-      smoke_domain: ""
+      health_endpoint: "https://bru1.pop0.uk/healthz"
+      health_check_mode: external
+      smoke_domain: "bru1.pop0.uk"
       docker_prune: false
       notify_success: true
       deploy_branch: ${{ github.event.inputs.DEPLOY_BRANCH || github.ref_name }}
