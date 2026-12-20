@@ -716,4 +716,44 @@ function _M.delete(id, opts, user)
     return true
 end
 
+--- True when the server has no POP assignment: `pop_ids` absent, not a
+--- table, or empty (`[]`, or `{}` after a cjson round trip). An untagged
+--- server is deployed on EVERY POP, so the export, DNS provisioning and
+--- the CP→git/edge syncs all treat it as tagged with every POP.
+function _M.is_untagged(server)
+    local ids = type(server) == "table" and server.pop_ids or nil
+    return type(ids) ~= "table" or next(ids) == nil
+end
+
+--- Does `server` run on `pop_id`? Explicit `pop_ids` (array, or legacy
+--- map `{pop0=true}` / `{"1":"pop0"}`) are honoured as written; an
+--- untagged server is on every POP (see is_untagged).
+function _M.server_on_pop(server, pop_id)
+    if _M.is_untagged(server) then
+        return true
+    end
+    for k, v in pairs(server.pop_ids) do
+        if v == pop_id or (type(k) == "string" and k == pop_id and v) then
+            return true
+        end
+    end
+    return false
+end
+
+--- Sorted ids of every POP on disk (any status). Callers that care about
+--- down/maintenance POPs filter on the record, as dns_manager does.
+function _M.all_ids()
+    local ids = {}
+    if not ensure_pops_dir() then
+        return ids
+    end
+    for fname in lfs.dir(POPS_DIR) do
+        if fname:match("%.json$") then
+            ids[#ids + 1] = fname:sub(1, -6)
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
 return _M

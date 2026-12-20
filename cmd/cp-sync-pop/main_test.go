@@ -60,3 +60,39 @@ func TestOldExportWithoutNewKindsStillDecodes(t *testing.T) {
 		t.Fatal("expected empty new kinds")
 	}
 }
+func TestUntaggedServerIsOnEveryPOP(t *testing.T) {
+	for _, v := range []any{nil, []any{}, map[string]any{}, []string{}} {
+		if !popIDsContain(v, "pop0") {
+			t.Errorf("popIDsContain(%#v, pop0) = false, want true (untagged = all POPs)", v)
+		}
+	}
+	if popIDsContain([]any{"lon1"}, "pop0") {
+		t.Error("explicit [lon1] must not match pop0")
+	}
+	if !popIDsContain(map[string]any{"pop0": true}, "pop0") {
+		t.Error("legacy map form must still match")
+	}
+}
+
+func TestUntaggedServerMissingFromExportIsPruned(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "servers", "prod", "host:untagged.example.json")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(`{"id":"host:untagged.example"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := applyBundle(dir, "prod", "pop0", &bundle{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Removed["servers"] != 1 || exists(p) {
+		t.Fatalf("untagged server the CP no longer exports should be pruned: %+v", sum)
+	}
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}

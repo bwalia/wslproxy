@@ -374,21 +374,35 @@ func prunePOPServers(dataDir, env, popID string, keep map[string]struct{}, dryRu
 	return removed, nil
 }
 
+// popIDsContain reports whether a server's pop_ids puts it on popID. A server
+// with no pop_ids (absent, null, [] or {}) is deployed on every POP, matching
+// the CP export (api/pops.lua server_on_pop).
 func popIDsContain(v any, popID string) bool {
 	switch t := v.(type) {
+	case nil:
+		return true
 	case []any:
+		if len(t) == 0 {
+			return true
+		}
 		for _, x := range t {
 			if s, ok := x.(string); ok && s == popID {
 				return true
 			}
 		}
 	case []string:
+		if len(t) == 0 {
+			return true
+		}
 		for _, s := range t {
 			if s == popID {
 				return true
 			}
 		}
 	case map[string]any:
+		if len(t) == 0 {
+			return true
+		}
 		if _, ok := t[popID]; ok {
 			return true
 		}

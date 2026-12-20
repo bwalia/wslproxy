@@ -88,7 +88,11 @@ def load_json(p):
         return json.load(f)
 
 def pop_match(srv):
+    # No pop_ids (absent, null, [] or {}) = deployed on every POP, as the CP
+    # export does (api/pops.lua server_on_pop).
     ids = srv.get("pop_ids")
+    if not ids:
+        return True
     if isinstance(ids, list):
         return pop_id in ids
     if isinstance(ids, dict):

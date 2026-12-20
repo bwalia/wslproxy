@@ -171,7 +171,7 @@ export default function PopMultiSelect({
             {/* server_name displayed by caller via context — leaving placeholder generic */}
             the server&apos;s domain
           </code>
-          .  Empty = fall back to profile defaults.
+          .  None ticked = deployed on every POP, including POPs added later.
         </p>
 
         <div className="space-y-4">
@@ -273,8 +273,9 @@ export default function PopMultiSelect({
 
         {value.length === 0 && (
           <p className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-            No POPs selected — this server will use the profile default for DNS
-            routing.  Tick at least one POP above to control DNS explicitly.
+            No POPs selected — this server is deployed on every POP, including
+            ones added later, and DNS gets a record for each.  Tick POPs above
+            only to restrict it to those.
           </p>
         )}
       </Card.Body>
