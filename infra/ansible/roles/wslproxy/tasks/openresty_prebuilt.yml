@@ -64,6 +64,22 @@
   register: openresty_prebuilt_extract
   tags: [build]
 
+# Resolve the target's connection details here, NOT inside the delegated
+# rsync task: under `delegate_to: localhost` Ansible resolves
+# ansible_connection/ansible_host to the delegate (local / localhost), so the
+# remote step's `when` was always false and both install steps skipped on
+# every remote host (bru1 first full deploy, run 50600949977). Had the `when`
+# passed, HOST would have been localhost: an rsync --delete into the
+# controller's own /usr/local/openresty.
+- name: Resolve where the prebuilt OpenResty tree is installed
+  ansible.builtin.set_fact:
+    openresty_prebuilt_target_local: "{{ (ansible_connection | default('ssh')) == 'local' }}"
+    openresty_prebuilt_target_user: "{{ ansible_user | default(ansible_ssh_user | default('root')) }}"
+    openresty_prebuilt_target_host: "{{ ansible_host | default(inventory_hostname) }}"
+    openresty_prebuilt_target_port: "{{ ansible_port | default(22) }}"
+    openresty_prebuilt_target_key: "{{ ansible_ssh_private_key_file | default('') }}"
+  tags: [build]
+
 - name: Install OpenResty tree onto target (local)
   ansible.builtin.shell: |
     set -euo pipefail
@@ -82,7 +98,7 @@
   args:
     executable: /bin/bash
   become: true
-  when: (ansible_connection | default('ssh')) == 'local'
+  when: openresty_prebuilt_target_local | bool
   tags: [build]
 
 - name: Install OpenResty tree onto target (remote rsync)
@@ -90,10 +106,13 @@
     set -euo pipefail
     STAGING="{{ openresty_prebuilt_staging | default('/tmp/wslproxy-openresty-staging') }}"
     PREFIX="{{ openresty_prefix }}"
-    USER="{{ ansible_user | default(ansible_ssh_user) | default('root') }}"
-    HOST="{{ ansible_host | default(inventory_hostname) }}"
-    PORT="{{ ansible_port | default(22) }}"
-    KEY="{{ ansible_ssh_private_key_file | default('') }}"
+    USER="{{ openresty_prebuilt_target_user }}"
+    HOST="{{ openresty_prebuilt_target_host }}"
+    PORT="{{ openresty_prebuilt_target_port }}"
+    KEY="{{ openresty_prebuilt_target_key }}"
+    case "$HOST" in localhost|127.0.0.1|::1)
+      echo "refusing: remote install resolved to the controller ($HOST)" >&2; exit 1 ;;
+    esac
     SSH_OPTS="-o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -p $PORT"
     if [ -n "$KEY" ]; then
       SSH_OPTS="$SSH_OPTS -i $KEY"
@@ -115,7 +134,7 @@
     executable: /bin/bash
   delegate_to: localhost
   become: false
-  when: (ansible_connection | default('ssh')) != 'local'
+  when: not (openresty_prebuilt_target_local | bool)
   register: openresty_prebuilt_remote
   tags: [build]
 
