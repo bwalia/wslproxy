@@ -1,0 +1,43 @@
+{
+    "access_log": "logs/access.log",
+    "cache_bypass_auth": false,
+    "cache_enabled": false,
+    "config": "Q25ObGNuWmxjaUI3Q2lBZ0lDQWdJR3hwYzNSbGJpQTRNRHNLSUNBZ0lDQWdjMlZ5ZG1WeVgyNWhiV1VnWVdOakxXNWxZblZzWVdOeUxXMXBjbkp2Y2k1a2FYbDBZWGh5WlhSMWNtNHVZMjh1ZFdzN0NpQWdJQ0FnSUhKdmIzUWdMM1poY2k5M2QzY3ZhSFJ0YkRzS0lDQWdJQ0FnYVc1a1pYZ2dhVzVrWlhndWFIUnRiRHNLSUNBZ0lDQWdZV05qWlhOelgyeHZaeUJzYjJkekwyRmpZeTF1WldKMWJHRmpjaTF0YVhKeWIzSXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJMbUZqWTJWemN5NXNiMmM3Q2lBZ0lDQWdJR1Z5Y205eVgyeHZaeUJzYjJkekwyRmpZeTF1WldKMWJHRmpjaTF0YVhKeWIzSXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJMbVZ5Y205eUxteHZaenNLZlFvPQ==",
+    "config_status": true,
+    "created_at": 1774795395,
+    "custom_headers": {},
+    "error_log": "logs/error.log",
+    "id": "host:acc-nebulacr-mirror.diytaxreturn.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
+    "profile_id": "prod",
+    "proxy_pass": "http://localhost",
+    "proxy_server_name": null,
+    "proxy_timeouts": {
+        "connect_timeout": "300",
+        "read_timeout": "300",
+        "send_timeout": "300"
+    },
+    "rate_limit_enabled": false,
+    "root": "/var/www/html",
+    "rules": [
+        "425e4925-8ce1-de5b-2d13-0b086621101f"
+    ],
+    "server_name": "acc-nebulacr-mirror.diytaxreturn.co.uk",
+    "ssl_auto_renew": true,
+    "ssl_email": "balinder.walia@gmail.com",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false,
+    "varnish_enabled": false,
+    "waf_enabled": false
+}

@@ -1,0 +1,76 @@
+{
+    "access_log": "logs/access.log",
+    "cache_bypass_auth": true,
+    "cache_docker_blobs": false,
+    "cache_docker_blobs_ttl": "2592000",
+    "cache_docker_manifests": false,
+    "cache_docker_manifests_ttl": "3600",
+    "cache_docker_serve_stale": false,
+    "cache_docker_stale_ttl": "31536000",
+    "cache_enabled": false,
+    "cache_ttl": 3600,
+    "cached_mime_types": {},
+    "config": "Q25ObGNuWmxjaUI3Q2lBZ0lDQnNhWE4wWlc0Z09EQTdDaUFnSUNCelpYSjJaWEpmYm1GdFpTQnNiMjVuYUc5eWJpNWthWGwwWVhoeVpYUjFjbTR1WTI4dWRXczdDaUFnSUNCc2IyTmhkR2x2YmlBdkxuZGxiR3d0YTI1dmQyNHZZV050WlMxamFHRnNiR1Z1WjJVdklIc2dZMjl1ZEdWdWRGOWllVjlzZFdGZllteHZZMnNnZXlCaGRYUnZYM056YkRwamFHRnNiR1Z1WjJWZmMyVnlkbVZ5S0NrZ2ZTQjlDaUFnSUNCc2IyTmhkR2x2YmlBdklIc2djbVYwZFhKdUlETXdNU0JvZEhSd2N6b3ZMeVJvYjNOMEpISmxjWFZsYzNSZmRYSnBPeUI5Q24wS2MyVnlkbVZ5SUhzS0lDQWdJQ0FnYkdsemRHVnVJRGd3T3dvZ0lDQWdJQ0FLSUNBZ0lDQWdiR2x6ZEdWdUlEUTBNeUJ6YzJ3Z2FIUjBjREk3Q2lBZ0lDQWdJSE56YkY5alpYSjBhV1pwWTJGMFpWOWllVjlzZFdGZllteHZZMnNnZXlCaGRYUnZYM056YkRwemMyeGZZMlZ5ZEdsbWFXTmhkR1VvS1NCOUNpQWdJQ0FnSUhOemJGOWpaWEowYVdacFkyRjBaU0F2WlhSakwzTnpiQzl5WlhOMGVTMWhkWFJ2TFhOemJDMW1ZV3hzWW1GamF5NWpjblE3Q2lBZ0lDQWdJSE56YkY5alpYSjBhV1pwWTJGMFpWOXJaWGtnTDJWMFl5OXpjMnd2Y21WemRIa3RZWFYwYnkxemMyd3RabUZzYkdKaFkyc3VhMlY1T3dvZ0lDQWdJQ0J6YzJ4ZmMyVnpjMmx2Ymw5MGFXMWxiM1YwSURGa093b2dJQ0FnSUNCemMyeGZjMlZ6YzJsdmJsOWpZV05vWlNCemFHRnlaV1E2VTFOTU9qVXdiVHNLSUNBZ0lDQWdjM05zWDNObGMzTnBiMjVmZEdsamEyVjBjeUJ2Wm1ZN0NpQWdJQ0FnSUhOemJGOXdjbTkwYjJOdmJITWdWRXhUZGpFdU1pQlVURk4yTVM0ek93b2dJQ0FnSUNCemMyeGZZMmx3YUdWeWN5QkZRMFJJUlMxRlEwUlRRUzFCUlZNeE1qZ3RSME5OTFZOSVFUSTFOanBGUTBSSVJTMVNVMEV0UVVWVE1USTRMVWREVFMxVFNFRXlOVFk2UlVORVNFVXRSVU5FVTBFdFFVVlRNalUyTFVkRFRTMVRTRUV6T0RRNlJVTkVTRVV0VWxOQkxVRkZVekkxTmkxSFEwMHRVMGhCTXpnME9rVkRSRWhGTFVWRFJGTkJMVU5JUVVOSVFUSXdMVkJQVEZreE16QTFPa1ZEUkVoRkxWSlRRUzFEU0VGRFNFRXlNQzFRVDB4Wk1UTXdOVHBFU0VVdFVsTkJMVUZGVXpFeU9DMUhRMDB0VTBoQk1qVTJPa1JJUlMxU1UwRXRRVVZUTWpVMkxVZERUUzFUU0VFek9EUTdDaUFnSUNBZ0lITnpiRjl3Y21WbVpYSmZjMlZ5ZG1WeVgyTnBjR2hsY25NZ2IyWm1Pd29nSUNBZ0lDQmhaR1JmYUdWaFpHVnlJRk4wY21samRDMVVjbUZ1YzNCdmNuUXRVMlZqZFhKcGRIa2dJbTFoZUMxaFoyVXpNVFV6TmpBd01Ec2dhVzVqYkhWa1pWTjFZa1J2YldGcGJuTWlJR0ZzZDJGNWN6c0tJQ0FnSUNBZ2MyVnlkbVZ5WDI1aGJXVWdiRzl1WjJodmNtNHVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJPd29nSUNBZ0lDQnliMjkwSUM5MllYSXZkM2QzTDJoMGJXdzdDaUFnSUNBZ0lHbHVaR1Y0SUdsdVpHVjRMbWgwYld3N0NpQWdJQ0FnSUdGalkyVnpjMTlzYjJjZ2JHOW5jeTloWTJObGMzTXViRzluT3dvZ0lDQWdJQ0JsY25KdmNsOXNiMmNnYkc5bmN5OWxjbkp2Y2k1c2IyYzdDaUFnSUNBZ0lBb2dJQ0FnSUNCc2IyTmhkR2x2YmlBdkxuZGxiR3d0YTI1dmQyNHZZV050WlMxamFHRnNiR1Z1WjJVdklIc0tJQ0FnSUNBZ0lDQWdJR052Ym5SbGJuUmZZbmxmYkhWaFgySnNiMk5ySUhzZ1lYVjBiMTl6YzJ3NlkyaGhiR3hsYm1kbFgzTmxjblpsY2lncElIMEtJQ0FnSUNBZ2ZRb2dJQ0FnSUNBS0lDQWdJQ0FnQ2lBZ2ZRb2dJQW9nSUE9PQ==",
+    "config_status": true,
+    "custom_block": {},
+    "custom_headers": {},
+    "custom_http_block": {},
+    "custom_location_block": {},
+    "custom_response_headers": {},
+    "dns_record_type": "A",
+    "error_log": "logs/error.log",
+    "id": "host:longhorn.diytaxreturn.co.uk",
+    "index": "index.html",
+    "listens": [
+        {
+            "listen": "80"
+        }
+    ],
+    "locations": {},
+    "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
+    "profile_id": "prod",
+    "proxy_timeouts": {
+        "connect_timeout": "",
+        "read_timeout": "",
+        "send_timeout": ""
+    },
+    "rate_limit": {
+        "burst": 50,
+        "requests_per_second": 100
+    },
+    "rate_limit_enabled": false,
+    "root": "/var/www/html",
+    "rules": [
+        "425e4925-8ce1-de5b-2d13-0b086621101f"
+    ],
+    "server_name": "longhorn.diytaxreturn.co.uk",
+    "servers_tags": {},
+    "ssl_auto_renew": true,
+    "ssl_email": "balinder.walia@gmail.com",
+    "ssl_enabled": true,
+    "ssl_force_https": true,
+    "ssl_staging": false,
+    "varnish_config": {
+        "admin_listen_port": "6082",
+        "backend_between_bytes_timeout": 10,
+        "backend_connect_timeout": 5,
+        "backend_first_byte_timeout": 60,
+        "cache_grace": 3600,
+        "cache_keep": 7200,
+        "cache_size": "256m",
+        "cache_ttl_default": 120,
+        "health_check_enabled": false,
+        "health_check_interval": 5,
+        "health_check_timeout": 2,
+        "health_check_url": "/health",
+        "listen_address": "0.0.0.0",
+        "listen_port": "6081"
+    },
+    "varnish_enabled": false,
+    "varnish_snippets": {},
+    "waf_enabled": false
+}
