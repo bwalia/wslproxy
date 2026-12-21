@@ -323,6 +323,10 @@ function hydrateForm(data: ServerType): ServerFormState {
         "31536000",
     ),
 
+    retry_non_idempotent:
+      typeof (data as unknown as Record<string, unknown>).retry_non_idempotent === "boolean"
+        ? ((data as unknown as Record<string, unknown>).retry_non_idempotent as boolean)
+        : undefined,
     // Upstream timeouts.  A missing / partial `proxy_timeouts` on
     // disk falls through to the "" (nginx default) sentinel so the
     // form doesn't display "60" as if the operator set it.
@@ -457,6 +461,8 @@ function buildPayload(form: ServerFormState): Record<string, unknown> {
     // Upstream timeouts — nested object matches the on-disk shape
     // gateway_resp.lua reads with `settings.proxy_timeouts.*`.
     proxy_timeouts: form.proxy_timeouts,
+    // Not on the form: passed through so a save keeps it (undefined is dropped).
+    retry_non_idempotent: form.retry_non_idempotent,
     waf_enabled: form.waf_enabled,
     waf_policy_id: form.waf_policy_id,
     waf_mode_override: form.waf_mode_override,

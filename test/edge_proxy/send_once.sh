@@ -11,9 +11,13 @@
 #   - with "retry_non_idempotent": false a POST or PATCH reaches one backend only,
 #     and the client gets that backend's own answer; GET and PUT still fail over
 #   - with the first backend down, such a POST fails instead of failing over
-# Needs docker and curl; pulls openresty/openresty:alpine if missing.
+# Needs docker and curl; pulls prod's openresty/openresty:<version>-alpine if missing.
 set -euo pipefail
+# Prod's OpenResty (infra/ansible/roles/wslproxy/defaults/main.yml openresty_expected_version):
+# nginx's resend rules differ between versions.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+IMAGE="openresty/openresty:$(sed -nE 's/^openresty_expected_version: "?([0-9.]+)"?.*/\1/p' "$ROOT/infra/ansible/roles/wslproxy/defaults/main.yml")-alpine"
+[ "$IMAGE" != "openresty/openresty:-alpine" ] || { echo "FAIL: openresty_expected_version not found"; exit 1; }
 TEMPLATE="$ROOT/infra/ansible/roles/wslproxy/templates/nginx.conf.j2"
 P="wslp-send-once-$$"; NET="$P"
 W="$(mktemp -d)"
@@ -24,6 +28,13 @@ trap cleanup EXIT
 BALANCER="$(awk '/^    balancer_by_lua_block \{$/ {on=1} on {print} on && /^    }$/ {exit}' "$TEMPLATE")"
 NEXT="$(grep -m1 -E '^\s*proxy_next_upstream ' "$TEMPLATE" | sed 's/^ *//')"
 [ -n "$BALANCER" ] && [ -n "$NEXT" ] || { echo "FAIL: balancer or proxy_next_upstream not found in $TEMPLATE"; exit 1; }
+[ "$(grep -E '^\s*proxy_next_upstream ' "$TEMPLATE" | sed 's/^ *//' | sort -u | wc -l)" -eq 1 ] ||
+  { echo "FAIL: the template's proxy_next_upstream lines differ; test each"; exit 1; }
+# The access phase below copies gateway_resp.lua: it must still set the retry
+# cache only behind may_resend.
+[ "$(grep -c '_router_response_cache = ' "$ROOT/api/gateway_resp.lua")" = 1 ] &&
+  grep -B3 '_router_response_cache = ' "$ROOT/api/gateway_resp.lua" | grep -q 'may_resend(proxyServer' ||
+  { echo "FAIL: gateway_resp.lua sets _router_response_cache outside may_resend"; exit 1; }
 
 cat > "$W/up.conf" <<'CONF'
 worker_processes 1;
@@ -47,7 +58,7 @@ CONF
 docker network create "$NET" >/dev/null
 for b in a b; do
   docker run -d --name "$P-$b" --network "$NET" -v "$W/up.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro" \
-    openresty/openresty:alpine >/dev/null
+    "$IMAGE" >/dev/null
 done
 ip() { docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$1"; }
 A="$(ip "$P-a")"; B="$(ip "$P-b")"
@@ -100,7 +111,7 @@ CONF
 
 docker run -d --name "$P-edge" --network "$NET" -p 127.0.0.1::80 \
   -v "$W/edge.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro" \
-  -v "$ROOT/api:/usr/local/openresty/nginx/html/api:ro" openresty/openresty:alpine >/dev/null
+  -v "$ROOT/api:/usr/local/openresty/nginx/html/api:ro" "$IMAGE" >/dev/null
 EDGE="http://127.0.0.1:$(docker port "$P-edge" 80/tcp | head -1 | sed 's/.*://')"
 for _ in $(seq 1 30); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$EDGE/" 2>/dev/null)" = 502 ] && break; sleep 1; done
 

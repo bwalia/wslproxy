@@ -102,6 +102,10 @@ export interface ServerFormState {
 
   /* Upstream (proxy_pass) timeouts.  See ProxyTimeouts docs above. */
   proxy_timeouts: ProxyTimeouts;
+  /** false = POST/PATCH/LOCK go to one backend only, never resent to another
+   *  (traffic_router.may_resend). No form control yet: kept as loaded, so a
+   *  save never drops it. Undefined = absent on disk = previous behaviour. */
+  retry_non_idempotent?: boolean;
 
   /* WAF */
   waf_enabled: boolean;

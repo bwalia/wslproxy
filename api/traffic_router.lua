@@ -284,6 +284,10 @@ end
 -- one backend only, and the client gets that backend's answer. A backend that
 -- refuses the connection is not failed over either; health checks take it out.
 -- Every other method, and every other server, fails over as before.
+-- One resend remains, to the same backend: nginx retries a request whose reused
+-- keepalive connection fails (u->peer.cached), even after the backend read it;
+-- OpenResty from 1.29.2.4 stops that. A receiver that must not act twice still
+-- needs its own duplicate check.
 local NON_IDEMPOTENT = { POST = true, PATCH = true, LOCK = true }
 
 function _M.may_resend(server, method)

@@ -122,7 +122,8 @@ elseif selectedRule.statusCode == 305 then
                 ngx.ctx._primary_backend_address = primary_addr
                 -- Cache for potential retry in balancer_by_lua. Without it the
                 -- balancer adds no tries, so the request goes to this backend only.
-                if TrafficRouter.may_resend(proxyServer, ngx.req.get_method()) then
+                -- Guarded: a reload mid-deploy can load this file before traffic_router.lua.
+                if not TrafficRouter.may_resend or TrafficRouter.may_resend(proxyServer, ngx.req.get_method()) then
                     ngx.ctx._router_response_cache = response
                     ngx.ctx._router_ctx_cache = ctx
                 end
