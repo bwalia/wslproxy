@@ -275,6 +275,22 @@ function _M.peer_for(address)
     return nil, nil
 end
 
+--- Access phase: may a failed attempt of this request be sent to another backend?
+-- nginx.conf.j2 lets the balancer resend POST, PATCH and LOCK too
+-- (proxy_next_upstream ... non_idempotent), so a docker push fails over. But a
+-- 5xx, a 404 or a read timeout comes after the backend has the request, so the
+-- resend can do the work twice: a contact form saves the same lead on both
+-- backends. A server with "retry_non_idempotent": false sends those methods to
+-- one backend only, and the client gets that backend's answer. A backend that
+-- refuses the connection is not failed over either; health checks take it out.
+-- Every other method, and every other server, fails over as before.
+local NON_IDEMPOTENT = { POST = true, PATCH = true, LOCK = true }
+
+function _M.may_resend(server, method)
+    return not (type(server) == "table" and server.retry_non_idempotent == false
+        and NON_IDEMPOTENT[method] == true)
+end
+
 -------------------------------------------------------------------------------
 -- Main entry point
 -------------------------------------------------------------------------------

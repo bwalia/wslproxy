@@ -21,6 +21,7 @@
         "read_timeout": "10",
         "send_timeout": "10"
     },
+    "retry_non_idempotent": false,
     "rate_limit_enabled": false,
     "root": "/var/www/html",
     "rules": [

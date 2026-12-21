@@ -34,6 +34,8 @@ on:
       - "test/memory/**"
       - "test/rules/test_ip_cidr.lua"
       - "api/cache_handler.lua"
+      - "api/traffic_router.lua"
+      - "api/gateway_resp.lua"
       - "test/rules/test_cache_*.lua"
       - "test/edge_proxy/**"
       - "test/rules/test_auto_ssl_renewal_schedule.lua"
@@ -80,6 +82,9 @@ jobs:
 
       - name: Edge proxy in Docker (big response headers, cached compression)
         run: test/edge_proxy/run.sh
+
+      - name: Edge failover in Docker (POST sent once where a server asks)
+        run: test/edge_proxy/send_once.sh
 
       - name: wslproxy-reload debounce tests
         run: bash test/edge_reload/test_wslproxy_reload.sh
