@@ -120,9 +120,13 @@ elseif selectedRule.statusCode == 305 then
                     end
                 end
                 ngx.ctx._primary_backend_address = primary_addr
-                -- Cache for potential retry in balancer_by_lua
-                ngx.ctx._router_response_cache = response
-                ngx.ctx._router_ctx_cache = ctx
+                -- Cache for potential retry in balancer_by_lua. Without it the
+                -- balancer adds no tries, so the request goes to this backend only.
+                -- Guarded: a reload mid-deploy can load this file before traffic_router.lua.
+                if not TrafficRouter.may_resend or TrafficRouter.may_resend(proxyServer, ngx.req.get_method()) then
+                    ngx.ctx._router_response_cache = response
+                    ngx.ctx._router_ctx_cache = ctx
+                end
                 -- The balancer cannot do DNS, so resolve every backend now; a retry
                 -- onto a hostname backend (e.g. an S3 website endpoint) then works.
                 if #response.backends > 1 and TrafficRouter.resolve_backends then

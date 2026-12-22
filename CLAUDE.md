@@ -143,6 +143,7 @@ Key fields (not exhaustive):
 - **Rules linkage:** `rules` (single rule id or array), `match_cases: [{statement: rule_id, condition: "and"|"or"}]`
 - **Headers:** `custom_headers` (upstream), `custom_response_headers` (client)
 - **Proxy timeouts:** `proxy_timeouts: {connect_timeout, send_timeout, read_timeout}` — in seconds, applied by balancer
+- **Send once:** `retry_non_idempotent: false` — on a multi-backend rule, POST/PATCH/LOCK go to one backend only, never resent to another backend after a 5xx/404/timeout (which can do the work twice, e.g. a form saving a lead on both backends); the client gets that backend's answer, and a backend that refuses the connection is not failed over (health checks take it out). Absent/`true` = previous behaviour (docker pushes need it). nginx can still resend once to the same backend when a reused keepalive connection fails (fixed in OpenResty ≥ 1.29.2.4). The dashboard keeps the field on save; it has no form control. `traffic_router.may_resend`, test `test/edge_proxy/send_once.sh`.
 - **Rate limiting:** `rate_limit_enabled`, `rate_limit: {requests_per_second, burst}`
 - **WAF:** `waf_enabled`, `waf_policy_id`, `waf_mode_override` ("block"|"monitor")
 - **Bot Defense:** `bot_defense` — `{mode: off|monitor|challenge|block, thresholds, limits, skip_paths, login_paths, challenge_paths, monitor_paths, allow_verified_bots, forward_headers, response_headers}`. Read per request, no reload. Absent/`off` = request path identical to before.
