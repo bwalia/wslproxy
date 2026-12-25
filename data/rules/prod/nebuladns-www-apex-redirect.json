@@ -1,0 +1,29 @@
+{
+    "created_at": 1798233081,
+    "id": "nebuladns-www-apex-redirect",
+    "match": {
+        "response": {
+            "code": 301,
+            "redirect_preserve_uri": true,
+            "redirect_uri": "https://www.nebuladns.net"
+        },
+        "rules": {
+            "jwt_token_validation": "equals",
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "nebuladns-www-apex-redirect",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "nebuladns-www",
+        "prod",
+        "redirect"
+    ],
+    "servers": [
+        "host:nebuladns.net"
+    ],
+    "updated_at": 1798233081,
+    "version": 1
+}

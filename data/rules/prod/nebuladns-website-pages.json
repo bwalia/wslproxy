@@ -1,0 +1,39 @@
+{
+    "created_at": 1798233081,
+    "id": "nebuladns-website-pages",
+    "match": {
+        "response": {
+            "allow": true,
+            "auto_redirect_https": false,
+            "backends": {},
+            "code": 305,
+            "is_consul": false,
+            "message": "",
+            "redirect_uri": "https://bwalia.github.io/nebuladns",
+            "routing": {
+                "mode": "weighted"
+            },
+            "strip_path": false
+        },
+        "rules": {
+            "client_ip_key": "equals",
+            "country_key": "equals",
+            "jwt_token_validation": "equals",
+            "path": "/",
+            "path_key": "starts_with"
+        }
+    },
+    "name": "nebuladns-website-pages",
+    "priority": 1,
+    "profile_id": "prod",
+    "rules_tags": [
+        "nebuladns",
+        "prod",
+        "pages",
+        "website"
+    ],
+    "servers": [
+        "host:www.nebuladns.net"
+    ],
+    "updated_at": 1798233081
+}
