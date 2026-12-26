@@ -7,12 +7,12 @@
     "id": "pop0",
     "metadata": {},
     "provider": "hetzner",
-    "public_ipv4": "187.124.112.155",
+    "public_ipv4": "85.190.106.189",
     "region": "eu-west",
     "status": "active",
     "tags": [
         "production",
         "primary"
     ],
-    "updated_at": 1781918748
+    "updated_at": 1798289961
 }
