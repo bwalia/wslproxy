@@ -8,6 +8,27 @@
 #     and, when / is >= 80%, rotates now and truncates oversized live logs
 #     (keeping a .gz tail). Settings: /etc/default/wslproxy-disk-guard.
 
+# The drop-ins and the hourly timer need logrotate itself, and the drop-in
+# directories exist only where someone has made them (int had neither
+# directory: run 52014356859 failed here).
+- name: Install logrotate
+  ansible.builtin.package:
+    name: logrotate
+    state: present
+  tags: [nginx, code, dashboard, servers]
+
+- name: Create logrotate drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - logrotate.service.d
+    - logrotate.timer.d
+  tags: [nginx, code, dashboard, servers]
+
 - name: Install logrotate drop-ins
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../edge-disk-guard/{{ item.src }}"
