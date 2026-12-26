@@ -1,0 +1,20 @@
+{
+    "capacity_weight": 1.0,
+    "city": "Brussels",
+    "country_code": "BE",
+    "created_at": 1797754630,
+    "display_name": "Brussels POP 1",
+    "id": "bru1",
+    "metadata": {
+        "hostname": "bru1.pop0.uk",
+        "provider_zone": "europe-west1-c"
+    },
+    "provider": "gcp",
+    "public_ipv4": "207.175.19.167",
+    "region": "eu-west",
+    "status": "maintenance",
+    "tags": [
+        "production"
+    ],
+    "updated_at": 1797754630
+}

@@ -20,6 +20,12 @@ so six jobshout pre-prod hosts answered "VPN required" to everyone on lon2.
 new `wslproxy-edge-export` on lon1. The old sync refuses any export containing
 a directory it doesn't know, and would stop syncing altogether.
 
+**bru1 (bru1.pop0.uk, 207.175.19.167) is a second mirror** since 2026-12-20,
+set up exactly like pop0: its own key `edge-sync@bru1` (lon1 `authorized_keys`
+line with `from="207.175.19.167"`), the same pinned lon1 host key, the same
+scripts and timers. It is interim: step 5 of the git → CP → POPs plan has the
+CP push to lon1, lon2 and bru1 directly, and the config mirror goes away then.
+
 ## How it works
 
 | Where | File | What |

@@ -1,0 +1,30 @@
+# bru1 (POP3, Brussels): Google Cloud VM europe-west1-c, Debian 13, 2 vCPU,
+# 4 GB RAM, 10 GB disk. Commissioned 2026-12-20. SSH: bwalia@bru1.pop0.uk
+# (207.175.19.167, NAT to 10.132.0.9). The host also runs a WireGuard VPN
+# (wg0, 10.8.0.0/24) whose ansible role owns /etc/nftables.conf: 80/443 must be
+# allowed there, and in the GCP VPC firewall.
+# Settings come from the prod SOPS file plus the Vault edge overlay, like pop0.
+local_settings_file_path: "/home/bwalia/.secrets/wslproxy/prod/settings.json"
+local_env_file_path: "/home/bwalia/.secrets/wslproxy/prod/.env"
+nginx_user_password: "!!REDACTED!!" # This is the password for the user www-data but must be encrypted using Ansible Vault
+host_lan_ip: "bru1.pop0.uk"
+host_public_ip: "207.175.19.167"
+nginx_web_ui_enabled: "yes"
+nginx_rest_api_server_enabled: ""
+nginx_data_sync_enabled: ""
+nginx_s3_proxy_pass_host_ip: "127.0.0.1"
+nginx_s3_server_name: "dummy-s3.workstation.co.uk"
+nginx_s3_cli_server_name: "dummy-s3-cli.workstation.co.uk"
+nginx_k3s_dashboard_server_name: "k3s-dashboard.workstation.co.uk"
+nginx_default_server_frontend: "wslproxy.com www.wslproxy.com wslproxy.org www.wslproxy.org"
+# Admin UI: https://bru1.pop0.uk → Next.js dashboard. Empty backend drops the
+# legacy React-Admin public vhost (still on :7691).
+nginx_default_server_backend: ""
+nginx_default_server_backend_port: 7691
+nginx_default_server_backend_nextjs: "bru1.pop0.uk"
+letsencrypt_email: "balinder.walia@gmail.com"
+openresty_admin_secondary_color: "#D91656"
+# One worker per vCPU (gotcha 2/29): 2 vCPU here.
+nginx_worker_processes: 2
+# Sent as the X-WSL-POP response header (nginx.conf.j2). Matches data/pops/.
+wslproxy_pop_id: "bru1"

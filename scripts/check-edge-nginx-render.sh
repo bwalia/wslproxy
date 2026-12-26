@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ANSIBLE_DIR="$ROOT/infra/ansible"
 OUT_DIR="$ANSIBLE_DIR/rendered"
 # <pop name>=<host_vars directory>
-EDGES=("lon1=lon1.pop0.uk" "pop0=85.190.106.189")
+EDGES=("lon1=lon1.pop0.uk" "pop0=85.190.106.189" "bru1=bru1.pop0.uk")
 
 update=0
 case "${1:-}" in

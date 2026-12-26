@@ -51,6 +51,9 @@ on:
           # pop0 rebuilt on a new VPS 2026-08-28 — dispatch-only (Stage 5b),
           # never reached by `all` or by a push to main/release.
           - 85.190.106.189
+          # bru1 (POP3, Brussels, GCP) commissioned 2026-12-20 — dispatch-only
+          # (Stage 5c), never reached by `all` or a lon1 deploy until verified.
+          - bru1.pop0.uk
           # Retired: 18.133.126.242 (pop1)
 
       DEPLOY_MODE:
@@ -612,6 +615,45 @@ jobs:
       SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
 
   # ──────────────────────────────────────────────────────
+  # Stage 5c: Deploy Prod bru1 (bru1.pop0.uk, 207.175.19.167) — POP3,
+  # Brussels, GCP europe-west1-c, ssh user `bwalia`. Dispatch-only: only
+  # TARGET_HOST=bru1.pop0.uk deploys it. Public health check, like pop0:
+  # 80/443 need the GCP firewall rule AND the wireguard_vpn_server role's
+  # nftables (a 2026-12-20 role run closed them again).
+  # ──────────────────────────────────────────────────────
+  deploy-prod-bru1:
+    needs: [build-validate, deploy-int, test-int, deploy-test]
+    if: >
+      always() && !failure() && !cancelled() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.TARGET_HOST == 'bru1.pop0.uk'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      env_name: prod
+      runner_label: acc
+      env_label: "Prod bru1 (bru1.pop0.uk, POP3)"
+      stage_number: "5c"
+      host_ip: "bru1.pop0.uk"
+      ssh_user: bwalia
+      connection_mode: ssh_key
+      secrets_mode: vault_or_sops
+      health_endpoint: "https://bru1.pop0.uk/healthz"
+      health_check_mode: external
+      smoke_domain: "bru1.pop0.uk"
+      docker_prune: false
+      notify_success: true
+      deploy_branch: ${{ github.event.inputs.DEPLOY_BRANCH || github.ref_name }}
+      deploy_mode: ${{ github.event.inputs.DEPLOY_MODE || 'full' }}
+    secrets:
+      SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+      VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+      VAULT_EDGE_ADDR: ${{ secrets.VAULT_EDGE_ADDR }}
+      VAULT_EDGE_TOKEN: ${{ secrets.VAULT_EDGE_TOKEN }}
+      SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+
+  # ──────────────────────────────────────────────────────
   # Pipeline Summary (always runs — final report)
   # ──────────────────────────────────────────────────────
   pipeline-summary:
@@ -625,6 +667,7 @@ jobs:
         deploy-test,
         deploy-prod-lon1,
         deploy-prod-pop0,
+        deploy-prod-bru1,
       ]
     if: always()
     steps:
@@ -640,6 +683,7 @@ jobs:
           echo "  Stage 4  — Deploy Test:          ${{ needs.deploy-test.result }}"
           echo "  Stage 5a — Deploy Prod (lon1):   ${{ needs.deploy-prod-lon1.result }}"
           echo "  Stage 5b — Deploy Prod (pop0):   ${{ needs.deploy-prod-pop0.result }}"
+          echo "  Stage 5c — Deploy Prod (bru1):   ${{ needs.deploy-prod-bru1.result }}"
           echo ""
           echo "  Commit:  ${{ github.sha }}"
           echo "  Branch:  ${{ github.ref_name }}"
@@ -651,7 +695,8 @@ jobs:
              [[ "${{ needs.test-int.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-test.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-prod-lon1.result }}" == "failure" ]] || \
-             [[ "${{ needs.deploy-prod-pop0.result }}" == "failure" ]]; then
+             [[ "${{ needs.deploy-prod-pop0.result }}" == "failure" ]] || \
+             [[ "${{ needs.deploy-prod-bru1.result }}" == "failure" ]]; then
               echo "::error::Pipeline failed — see stage results above"
               exit 1
           fi
