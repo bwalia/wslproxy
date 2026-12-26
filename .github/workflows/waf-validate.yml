@@ -1,13 +1,17 @@
 name: WAF — validate & live attack matrix
 
 # Offline: Lua syntax + policy/schema integrity.
-# Live: fire every payments-hard signature / v2 stage at fictionally.org
-#        (secure must block; open must not).
+# Attack matrix: fire every payments-hard signature / v2 stage at a local
+#   OpenResty running the repo's WAF (test/waf/integration/run.sh): the
+#   secure host must block, the open host must not.
+#   Until 2026-12-26 it fired at payments-secure.fictionally.org, but since
+#   2026-10-15 that host goes through the F5 gateway with the WSLProxy WAF
+#   off, so no prod host runs this policy. Dispatch with TARGET=remote to aim
+#   it at real hosts.
 #
 # Triggers:
-#   - push / PR touching WAF code or this suite
-#   - push to main (always run live matrix — regression gate)
-#   - workflow_dispatch (manual; hosts overridable)
+#   - push to main (regression gate), PRs touching WAF code or this suite
+#   - workflow_dispatch (TARGET local or remote; hosts overridable)
 
 on:
   # Every merge to main — live matrix is the regression gate for payments WAF.
@@ -21,9 +25,17 @@ on:
       - "docs/waf-policy.schema.json"
       - "tools/waf_validate.py"
       - "examples/wslproxy-waf-demo/**"
+      - "test/waf/**"
+      - "api/gateway_pipeline.lua"
       - ".github/workflows/waf-validate.yml"
   workflow_dispatch:
     inputs:
+      TARGET:
+        description: "local = repo WAF in OpenResty on the runner; remote = the hosts below"
+        required: false
+        default: "local"
+        type: choice
+        options: [local, remote]
       SECURE_HOST:
         description: "WAF-protected host"
         required: false
@@ -73,8 +85,6 @@ jobs:
   live-matrix:
     name: Live WAF attack matrix
     needs: validate
-    # Run on main pushes, manual dispatch, and PRs that touch WAF paths.
-    # Public HTTPS endpoints — hosted runners are fine.
     if: >
       always() && needs.validate.result == 'success' && (
         github.event_name == 'workflow_dispatch' ||
@@ -86,49 +96,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Resolve hosts
-        id: hosts
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            SECURE='${{ inputs.SECURE_HOST }}'
-            OPEN='${{ inputs.OPEN_HOST }}'
-            SKIP='${{ inputs.SKIP_OPEN }}'
-          else
-            SECURE='https://payments-secure.fictionally.org'
-            OPEN='https://payments.fictionally.org'
-            SKIP='false'
-          fi
-          echo "secure=$SECURE" >> "$GITHUB_OUTPUT"
-          echo "open=$OPEN" >> "$GITHUB_OUTPUT"
-          echo "skip_open=$SKIP" >> "$GITHUB_OUTPUT"
-          echo "Secure: $SECURE"
-          echo "Open:   $OPEN"
-          echo "Skip open control: $SKIP"
+      - name: Attack matrix against the repo WAF (local OpenResty)
+        if: github.event_name != 'workflow_dispatch' || inputs.TARGET != 'remote'
+        run: test/waf/integration/run.sh
 
-      - name: Preflight connectivity
+      - name: Preflight remote hosts
+        if: github.event_name == 'workflow_dispatch' && inputs.TARGET == 'remote'
+        env:
+          SECURE: ${{ inputs.SECURE_HOST }}
+          OPEN: ${{ inputs.OPEN_HOST }}
         run: |
           set -e
           # Use / (not /health): payments.fictionally.org has no /health route.
-          for base in "${{ steps.hosts.outputs.secure }}" \
-                      "${{ steps.hosts.outputs.open }}"; do
-            url="${base}/"
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
-            echo "$url → $code"
+          for base in "$SECURE" "$OPEN"; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base/" || echo 000)
+            echo "$base/ → $code"
             if [ "$code" != "200" ]; then
-              echo "::error::$url not healthy (HTTP $code)"
+              echo "::error::$base/ not healthy (HTTP $code)"
               exit 1
             fi
           done
 
-      - name: Run live WAF matrix (all rules)
+      - name: Attack matrix against remote hosts
+        if: github.event_name == 'workflow_dispatch' && inputs.TARGET == 'remote'
+        env:
+          SECURE: ${{ inputs.SECURE_HOST }}
+          OPEN: ${{ inputs.OPEN_HOST }}
+          SKIP_OPEN: ${{ inputs.SKIP_OPEN }}
         run: |
           set -e
-          ARGS=(
-            --secure "${{ steps.hosts.outputs.secure }}"
-            --open "${{ steps.hosts.outputs.open }}"
-            -v
-          )
-          if [ "${{ steps.hosts.outputs.skip_open }}" = "true" ]; then
-            ARGS+=(--skip-open)
-          fi
+          ARGS=(--secure "$SECURE" --open "$OPEN" -v)
+          if [ "$SKIP_OPEN" = "true" ]; then ARGS+=(--skip-open); fi
           python3 examples/wslproxy-waf-demo/test_waf_live.py "${ARGS[@]}"

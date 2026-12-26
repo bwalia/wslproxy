@@ -42,7 +42,7 @@
         "allow": [
             "127.0.0.1"
         ],
-        "deny": {}
+        "deny": []
     },
     "jsonProfile": {
         "maxBytes": 16384,
@@ -166,7 +166,7 @@
         }
     ],
     "signatures": {
-        "disable": {},
+        "disable": [],
         "stage": [
             {
                 "id": "waf-rule-openredirect-001",
@@ -226,6 +226,6 @@
             "/health",
             "/.well-known/acme-challenge/"
         ],
-        "user_agents": {}
+        "user_agents": []
     }
 }

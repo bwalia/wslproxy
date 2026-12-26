@@ -261,6 +261,9 @@ func applyBundle(dataDir, env, popID string, b *bundle, dryRun bool, maxPrune in
 				continue
 			}
 			keepIDs[k.name][id] = struct{}{}
+			if k.name == "waf_policies" {
+				fixWafPolicyArrays(rec)
+			}
 			path := recordPath(dataDir, k.name, env, id)
 			changed, err := writeRecord(path, rec, dryRun)
 			if err != nil {
@@ -323,6 +326,42 @@ func sanitizeID(id string) string {
 		}
 	}
 	return b.String()
+}
+
+// wafPolicyArrayPaths are the list fields of docs/waf-policy.schema.json.
+// The CP's cjson encodes an empty Lua table as {}, so a policy saved before
+// the array fix (CLAUDE.md gotcha 23) exports e.g. "ipLists":{"deny":{}},
+// which fails tools/waf_validate.py. Keep in step with the schema.
+var wafPolicyArrayPaths = [][]string{
+	{"waf_rules"}, {"signatureSets"}, {"bruteForce"}, {"routeOverrides"},
+	{"signatures", "enable"}, {"signatures", "disable"}, {"signatures", "stage"},
+	{"methods", "allow"}, {"filetypes", "deny"}, {"geo", "denyCountries"},
+	{"ipLists", "allow"}, {"ipLists", "deny"},
+	{"jwt", "denyAlg"}, {"jwt", "requireAlg"},
+	{"whitelist", "ips"}, {"whitelist", "paths"}, {"whitelist", "user_agents"},
+}
+
+// fixWafPolicyArrays turns an empty object at a schema list path into [].
+// Non-empty values are left alone.
+func fixWafPolicyArrays(rec map[string]any) {
+	for _, path := range wafPolicyArrayPaths {
+		m := rec
+		for _, k := range path[:len(path)-1] {
+			next, ok := m[k].(map[string]any)
+			if !ok {
+				m = nil
+				break
+			}
+			m = next
+		}
+		if m == nil {
+			continue
+		}
+		last := path[len(path)-1]
+		if v, ok := m[last].(map[string]any); ok && len(v) == 0 {
+			m[last] = []any{}
+		}
+	}
 }
 
 func writeRecord(path string, rec map[string]any, dryRun bool) (changed bool, err error) {
