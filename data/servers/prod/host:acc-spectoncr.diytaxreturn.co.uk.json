@@ -23,10 +23,6 @@
     "match_cases": {},
     "nginx_status": "nginx: [warn] the \"user\" directive makes sense only if the master process runs with super-user privileges, ignored in /usr/local/openresty/nginx/conf/nginx.conf:2\nnginx: [emerg] unexpected end of file, expecting \";\" or \"}\" in /opt/nginx/conf.d/acc-spectoncr.diytaxreturn.co.uk.conf:1\nnginx: configuration file /usr/local/openresty/nginx/conf/nginx.conf test failed\n",
     "nginx_status_check": "error",
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "acc-spectoncr.diytaxreturn.co.uk",

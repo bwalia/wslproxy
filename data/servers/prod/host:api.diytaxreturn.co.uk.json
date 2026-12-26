@@ -37,10 +37,6 @@
             "statement": "9e6caceb-c963-a51a-ad4a-36005b13f665"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_server_name": "api.diytaxreturn.co.uk",
     "proxy_timeouts": {

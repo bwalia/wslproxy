@@ -28,10 +28,6 @@
     ],
     "locations": {},
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_server_name": "tax.diytaxreturn.co.uk",
     "proxy_timeouts": {

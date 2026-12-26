@@ -21,10 +21,6 @@
             "statement": "06d955ed-c735-936e-5229-7188b2c45308"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "kaebar-website.s3-website.eu-west-1.amazonaws.com",

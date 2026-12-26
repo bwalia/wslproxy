@@ -38,10 +38,6 @@
             "statement": "7366a794-5fc2-4f62-91df-4f92b82fe5ee"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_server_name": "acc-api.diytaxreturn.co.uk",
     "proxy_timeouts": {
