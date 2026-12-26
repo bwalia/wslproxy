@@ -10,11 +10,11 @@
         "provider_zone": "europe-west1-c"
     },
     "provider": "gcp",
-    "public_ipv4": "207.175.19.167",
+    "public_ipv4": "130.211.80.36",
     "region": "eu-west",
-    "status": "maintenance",
+    "status": "active",
     "tags": [
         "production"
     ],
-    "updated_at": 1797754630
+    "updated_at": 1798289831
 }
