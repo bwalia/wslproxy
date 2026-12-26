@@ -31,10 +31,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_server_name": "int-shop.workstation.co.uk",
     "root": "/var/www/html",

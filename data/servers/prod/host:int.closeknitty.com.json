@@ -9,10 +9,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "rules": "8f161403-8592-1111-6294-9c57974505b0",

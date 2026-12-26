@@ -23,10 +23,6 @@
     ],
     "locations": {},
     "match_cases": {},
-    "pop_ids": [
-        "pop0",
-        "lon1"
-    ],
     "profile_id": "prod",
     "rate_limit": {
         "burst": 50,

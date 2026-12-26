@@ -12,10 +12,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_server_name": "demo-api.daybook.co.uk",
     "proxy_timeouts": {

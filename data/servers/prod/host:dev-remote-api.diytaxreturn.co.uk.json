@@ -35,10 +35,6 @@
             "statement": "d18b5d64-340a-c277-124d-8c2b2a7b10a2"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": null,

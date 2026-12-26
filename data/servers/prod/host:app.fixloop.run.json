@@ -14,10 +14,6 @@
         }
     ],
     "match_cases": {},
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "root": "/var/www/html",
     "rules": "diytax-acc-default",

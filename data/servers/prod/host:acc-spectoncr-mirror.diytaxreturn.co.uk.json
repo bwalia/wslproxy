@@ -25,10 +25,6 @@
     "match_cases": {},
     "nginx_status": "nginx: [warn] the \"user\" directive makes sense only if the master process runs with super-user privileges, ignored in /usr/local/openresty/nginx/conf/nginx.conf:2\nnginx: [warn] the \"listen ... http2\" directive is deprecated, use the \"http2\" directive instead in /opt/nginx/conf.d/acc-spectoncr-mirror.diytaxreturn.co.uk.conf:23\nnginx: [emerg] unknown directive \"includeSubDomains\" in /opt/nginx/conf.d/acc-spectoncr-mirror.diytaxreturn.co.uk.conf:44\nnginx: configuration file /usr/local/openresty/nginx/conf/nginx.conf test failed\n",
     "nginx_status_check": "error",
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": null,

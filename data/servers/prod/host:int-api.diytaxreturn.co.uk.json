@@ -301,10 +301,6 @@
             "statement": "c2421472-d599-4496-a0f1-6dfc1c729bc7"
         }
     ],
-    "pop_ids": [
-        "lon1",
-        "pop0"
-    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "int-api.diytaxreturn.co.uk",
