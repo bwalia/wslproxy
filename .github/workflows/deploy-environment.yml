@@ -651,8 +651,27 @@ jobs:
             tar -C /tmp -xzf /tmp/age.tgz
             sudo install -m 0755 /tmp/age/age /usr/local/bin/age || true
           fi
-          # Collection install is idempotent; safe to re-run.
-          ansible-galaxy collection install community.sops --force
+          # Runners are self-hosted and keep their collections, so only
+          # install community.sops when it is missing. This used to run
+          # `--force` every time, which made every SOPS deploy depend on
+          # galaxy.ansible.com: a Galaxy 503 failed the int deploy on
+          # 2026-12-26 (run 52013579517). When it is missing, try Galaxy
+          # three times, then the collection's GitHub release.
+          if ansible-galaxy collection list community.sops 2>/dev/null | grep -qE '^community\.sops[[:space:]]'; then
+            echo "community.sops already installed: $(ansible-galaxy collection list community.sops 2>/dev/null | grep -E '^community\.sops[[:space:]]' | head -1)"
+          else
+            ok=0
+            for i in 1 2 3; do
+              if ansible-galaxy collection install community.sops; then ok=1; break; fi
+              echo "Galaxy install attempt $i failed; retrying in $((i * 10))s"
+              sleep $((i * 10))
+            done
+            if [ "$ok" != 1 ]; then
+              SOPS_COLLECTION_TAG="2.5.2"
+              echo "::warning::Galaxy unavailable; installing community.sops ${SOPS_COLLECTION_TAG} from GitHub"
+              ansible-galaxy collection install "git+https://github.com/ansible-collections/community.sops.git,${SOPS_COLLECTION_TAG}"
+            fi
+          fi
 
       - name: Export SOPS age key
         if: steps.resolve_mode.outputs.mode == 'sops'
