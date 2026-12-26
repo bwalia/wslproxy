@@ -9,6 +9,7 @@ GCP can stop a Spot VM whenever it needs the capacity, and nothing starts it aga
   - lon1's edge-sync allowlist, so bru1 stopped receiving site updates;
   - the nebuladns failover's bru1 serve checks on cloud001.
 - Separately, bru1's 10 GB disk was 100% full (see [Disk guard](#disk-guard-all-edges)).
+- Both IP followers below were added the same day.
 
 **What the workflow does.**
 [`.github/workflows/edge-recover-bru1.yml`](../../.github/workflows/edge-recover-bru1.yml)
@@ -27,7 +28,8 @@ It also warns about:
 - a Spot termination action of `DELETE`;
 - an ephemeral external IP;
 - a TLS certificate expiring within 7 days;
-- an IP that differs from `BRU1_EXPECTED_IP`. This one fails the run, because lon1's allowlist and the failover config then need changing by hand.
+
+A changed IP is normal, and bru1 can move to another cloud. DNS (TTL 60) is the source of truth, and everything else follows it within 5 minutes; see [IP changes](#ip-changes).
 
 **How you hear about it.**
 - A failed run is the alert: GitHub emails the repo owner.
@@ -72,8 +74,6 @@ If your organisation policy blocks service-account keys (`iam.disableServiceAcco
 gh variable set BRU1_GCP_PROJECT  -R bwalia/wslproxy -b "<gcp-project-id>"
 gh variable set BRU1_GCP_ZONE     -R bwalia/wslproxy -b "<zone, e.g. europe-west1-b>"
 gh variable set BRU1_GCP_INSTANCE -R bwalia/wslproxy -b "bru1-wslproxy-vpn-belgium"
-# The IP that lon1's allowlist and the failover config name. Update it when they change.
-gh variable set BRU1_EXPECTED_IP  -R bwalia/wslproxy -b "<bru1 external IP>"
 ```
 
 To find the zone, run `gcloud compute instances list --filter=name=bru1-wslproxy-vpn-belgium`.
@@ -133,21 +133,25 @@ The workflow accepts the standard `ENV` / `DEPLOY_BRANCH` / `DEPLOY_MODE` inputs
       prod: { target_env: prod, health_url: "https://bru1.pop0.uk/healthz" }
 ```
 
-## When the IP changed
+## IP changes
 
-The run fails with `serving-ip-changed` or `recovered-ip-changed` until these are updated:
-1. lon1 `/root/.ssh/authorized_keys`: the `from="<ip>"` on the `edge-sync@bru1` line. Until then lon1 refuses bru1's sync (`not from a permitted host`).
-2. cloud001 `/etc/nebuladns/dns-failover-cloudflare-pop0-uk.toml`: `[pops.bru1] public_ipv4`, then `systemctl restart nebula-dns-failover-cloudflare@pop0-uk`. Change it in diy-tax-return-infra `ansible/files/nebuladns/` too.
-3. diy-tax-return-infra `ansible/inventory.yml`: bru1's `public_ip`.
-4. The repo variable `BRU1_EXPECTED_IP`.
+bru1's IP is ephemeral, and that's fine. Any edge can be moved to another cloud (Azure, AWS, …) by pointing its A record at the new VM. The two places that name the IP follow DNS by themselves:
 
-**Stop this happening again:** promote the current address to a static one. It keeps the same IP and costs nothing while it's attached to a running VM:
+| Where | Follower | Every |
+|---|---|---|
+| lon1 `/root/.ssh/authorized_keys`: the `from=` on the `edge-sync@bru1` line | `wslproxy-peer-allowlist.timer` (`infra/edge-sync/`) | 5 min |
+| cloud001 `/etc/nebuladns/*.toml`: `[pops.bru1] public_ipv4` (serve checks are sent to that IP) | `nebuladns-pop-ip-follow.timer` (diy-tax-return-infra `scripts/edge-failover/`) | 5 min |
 
-```bash
-gcloud compute addresses create bru1-edge --project <project> --region europe-west1 --addresses <current-ip>
-```
+Both resolve the hostname at 1.1.1.1 and 8.8.8.8. The two answers must agree, and the IP must be public. Otherwise they change nothing. The cloud001 follower checks the new config with `nebula-dns-failover --dry-run --once` before swapping it in and restarting the unit.
 
-Also make sure a preemption only stops the VM: `scheduling.instanceTerminationAction` must be `STOP`, not `DELETE`.
+So, whether you move an edge or GCP gives it a new IP:
+1. Update the A record (this workflow does it for bru1).
+2. Wait 5 minutes.
+3. Check: `journalctl -t wslproxy-peer-allowlist` on lon1 and `journalctl -t nebuladns-pop-ip-follow` on cloud001.
+
+The repo copies of the failover configs (diy-tax-return-infra `ansible/files/nebuladns/*.toml`) still hold an IP. If they go stale, the next playbook run writes the old IP back, and the follower corrects it within 5 minutes. Update them when you can.
+
+Also make sure a preemption only **stops** the VM: `scheduling.instanceTerminationAction` must be `STOP`. `DELETE` deletes it, and then it has to be rebuilt.
 
 ## Disk guard (all edges)
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=Follow peer edge IPs in lon1's edge-sync allowlist every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

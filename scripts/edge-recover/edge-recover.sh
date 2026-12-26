@@ -37,7 +37,6 @@ GCP_PROJECT="${GCP_PROJECT:-}"
 GCP_ZONE="${GCP_ZONE:-}"
 GCP_INSTANCE="${GCP_INSTANCE:-}"
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
-EXPECTED_IP="${EXPECTED_IP:-}"       # IP the rest of the config names (lon1 allowlist, failover)
 SSH_USER="${SSH_USER:-bwalia}"
 SSH_KEY_FILE="${SSH_KEY_FILE:-}"     # private key file; SSH steps are skipped without it
 SSH_KNOWN_HOSTS="${SSH_KNOWN_HOSTS:-}" # known_hosts file holding the key for $EDGE_HOST
@@ -255,12 +254,13 @@ wait_serving() {
   done
 }
 
-# ip_followups IP: the edge works on IP, but other config still names EXPECTED_IP.
-ip_followups() {
-  local ip=$1
-  [ -n "$EXPECTED_IP" ] && [ "$ip" != "$EXPECTED_IP" ] || return 0
-  warn "$EDGE_POP now has IP $ip, but config still names $EXPECTED_IP: lon1 /root/.ssh/authorized_keys from= for edge-sync@$EDGE_POP, nebuladns pops.$EDGE_POP.public_ipv4 on cloud001 (serve checks probe that IP), diy-tax-return-infra ansible/inventory.yml, then repo variable BRU1_EXPECTED_IP. Reserving the IP as static stops this happening again."
-  return 1
+# ip_note OLD NEW: an IP change is expected (DNS, TTL 60, is the source of
+# truth). Everything else that names the IP follows DNS within 5 minutes:
+# lon1's edge-sync from= (wslproxy-peer-allowlist.timer) and the failover's
+# public_ipv4 on cloud001 (nebuladns-pop-ip-follow.timer).
+ip_note() {
+  [ -n "$1" ] && [ "$1" != "$2" ] || return 0
+  notice "$EDGE_POP IP changed $1 -> $2: DNS updated; lon1's edge-sync allowlist and the failover config follow DNS within 5 minutes"
 }
 
 # -------------------------------------------------------------------- main
@@ -285,7 +285,6 @@ if [ -n "$OLD_IP" ] && probe_ip "$OLD_IP"; then
   fi
   deep_checks "$OLD_IP"
   log "edge is serving"
-  ip_followups "$OLD_IP" || { STATUS=serving-ip-changed; finish 1; }
   finish 0
 fi
 
@@ -355,6 +354,5 @@ STATUS=recovered
 cert_check "$NEW_IP"
 deep_checks "$NEW_IP"
 notice "$EDGE_HOST is serving again on $NEW_IP"
-# A changed IP still needs the manual follow-ups: report that as a failure.
-ip_followups "$NEW_IP" || { STATUS=recovered-ip-changed; finish 1; }
+ip_note "$OLD_IP" "$NEW_IP"
 finish 0

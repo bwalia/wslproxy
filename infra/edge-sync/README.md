@@ -151,3 +151,25 @@ install -m 0644 infra/edge-sync/wslproxy-{edge,cert}-sync.{service,timer} /etc/s
 systemctl daemon-reload && systemctl enable --now wslproxy-edge-sync.timer wslproxy-cert-sync.timer
 # then add the authorized_keys line above on lon1 with pop0's new public key
 ```
+
+## Peer IPs follow DNS (lon1)
+
+Each peer's edge-sync key on lon1 is pinned with `from="<ip>"`. Peers may change IP: bru1 is a GCP Spot VM on an ephemeral IP, and an edge can move to another cloud. So `wslproxy-peer-allowlist` keeps those `from=` values on what DNS says:
+
+- It runs every 5 minutes on lon1, from `wslproxy-peer-allowlist.{service,timer}`.
+- For each `name=hostname` in `/etc/default/wslproxy-peer-allowlist` (`PEERS="bru1=bru1.pop0.uk"`), it resolves the hostname at 1.1.1.1 and 8.8.8.8. Both must agree, and the IP must be public.
+- It then rewrites the `from=` of the single line ending in `edge-sync@<name>`, atomically and keeping the file's mode and owner.
+
+Anything unexpected means no change, and the reason goes to `journalctl -t wslproxy-peer-allowlist`.
+
+Installed by hand on lon1 (2026-12-26), like the rest of this directory:
+
+```bash
+install -m 0755 wslproxy-peer-allowlist /usr/local/sbin/
+install -m 0644 wslproxy-peer-allowlist.service wslproxy-peer-allowlist.timer /etc/systemd/system/
+echo 'PEERS="bru1=bru1.pop0.uk"' > /etc/default/wslproxy-peer-allowlist
+systemctl daemon-reload && systemctl enable --now wslproxy-peer-allowlist.timer
+DRY_RUN=1 /usr/local/sbin/wslproxy-peer-allowlist   # show what it would change
+```
+
+pop0/lon2 (85.190.106.189) is not listed: its IP is fixed. Add `pop0=lon2.pop0.uk` to the list if that ever changes.

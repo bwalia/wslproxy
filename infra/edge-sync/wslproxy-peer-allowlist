@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""wslproxy-peer-allowlist: keep lon1's edge-sync from="<ip>" allowlist on the
+IP that DNS gives each peer edge.
+
+Edges may change IP. bru1 is a GCP Spot VM, and an edge can be moved to another
+cloud: DNS (TTL 60) is the source of truth. Each peer's edge-sync key on lon1 is
+pinned with from="<ip>". When bru1 came back on a new IP (2026-12-26), lon1
+refused its sync ("not from a permitted host") until someone edited the line by
+hand. This runs every 5 minutes (wslproxy-peer-allowlist.timer).
+
+For each PEERS entry (name=hostname, in /etc/default/wslproxy-peer-allowlist):
+resolve the hostname's A record at two public resolvers. They must agree, and
+the IP must be public. Then, on the single authorized_keys line ending in
+"edge-sync@<name>", set from="<that ip>". The file is rewritten atomically
+(same mode and owner). Anything unexpected, such as no line, two lines, no
+from=, or the resolvers disagreeing, means no change and a log line.
+DRY_RUN=1 only reports.
+"""
+import ipaddress
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+AUTH_KEYS = os.environ.get("AUTH_KEYS", "/root/.ssh/authorized_keys")
+DEFAULTS = "/etc/default/wslproxy-peer-allowlist"
+RESOLVERS = ("1.1.1.1", "8.8.8.8")
+DRY = os.environ.get("DRY_RUN") == "1"
+
+
+def log(msg):
+    # Under systemd, stdout already reaches the journal with this tag: logger alone.
+    if not os.environ.get("INVOCATION_ID"):
+        print(msg, flush=True)
+    subprocess.run(["logger", "-t", "wslproxy-peer-allowlist", "--", msg], check=False)
+
+
+def peers():
+    raw = os.environ.get("PEERS")
+    if raw is None and os.path.exists(DEFAULTS):
+        for line in open(DEFAULTS):
+            m = re.match(r'\s*PEERS\s*=\s*"?([^"#\n]*)"?', line)
+            if m:
+                raw = m.group(1)
+    raw = raw if raw is not None else "bru1=bru1.pop0.uk"
+    return [tuple(p.split("=", 1)) for p in raw.split() if "=" in p]
+
+
+def resolve(host):
+    answers = []
+    for r in RESOLVERS:
+        out = subprocess.run(["dig", "+short", "+time=3", "+tries=2", "A", host, f"@{r}"],
+                             capture_output=True, text=True).stdout.split()
+        ips = sorted(a for a in out if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", a))
+        answers.append(ips)
+    if not answers[0] or answers[0] != answers[1]:
+        return None, f"resolvers disagree or empty: {dict(zip(RESOLVERS, answers))}"
+    if len(answers[0]) != 1:
+        return None, f"expected one A record, got {answers[0]}"
+    ip = ipaddress.ip_address(answers[0][0])
+    if not ip.is_global:
+        return None, f"{ip} is not a public address"
+    return str(ip), None
+
+
+def main():
+    text = open(AUTH_KEYS).read()
+    lines = text.splitlines(keepends=True)
+    changed = False
+    for name, host in peers():
+        ip, why = resolve(host)
+        if not ip:
+            log(f"{name}: {host} not resolved, no change ({why})")
+            continue
+        idx = [i for i, l in enumerate(lines) if re.search(rf"\sedge-sync@{re.escape(name)}\s*$", l)]
+        if len(idx) != 1:
+            log(f"{name}: expected one 'edge-sync@{name}' line in {AUTH_KEYS}, found {len(idx)}; no change")
+            continue
+        line = lines[idx[0]]
+        m = re.match(r'from="([^"]*)"', line)
+        if not m:
+            log(f"{name}: line has no leading from=\"...\"; no change")
+            continue
+        if m.group(1) == ip:
+            continue
+        log(f"{name}: {host} is {ip}; from= was {m.group(1)}" + (" (dry run, not changed)" if DRY else ", updating"))
+        if not DRY:
+            lines[idx[0]] = f'from="{ip}"' + line[m.end():]
+            changed = True
+    if not changed:
+        return 0
+    st = os.stat(AUTH_KEYS)
+    d = os.path.dirname(AUTH_KEYS)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".authorized_keys.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("".join(lines))
+        os.chmod(tmp, st.st_mode & 0o7777)
+        os.chown(tmp, st.st_uid, st.st_gid)
+        os.replace(tmp, AUTH_KEYS)
+    except Exception:
+        os.unlink(tmp)
+        raise
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

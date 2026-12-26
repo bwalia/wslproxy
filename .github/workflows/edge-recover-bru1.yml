@@ -97,8 +97,6 @@ jobs:
           GCP_PROJECT: ${{ vars.BRU1_GCP_PROJECT }}
           GCP_ZONE: ${{ vars.BRU1_GCP_ZONE }}
           GCP_INSTANCE: ${{ vars.BRU1_GCP_INSTANCE }}
-          # The IP lon1's edge-sync allowlist and the failover config expect.
-          EXPECTED_IP: ${{ vars.BRU1_EXPECTED_IP }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.EDGE_RECOVER_CLOUDFLARE_TOKEN }}
         run: bash scripts/edge-recover/edge-recover.sh
 
