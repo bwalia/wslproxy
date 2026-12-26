@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# wslproxy-disk-guard: hourly, keep an edge's root disk from filling with logs.
+#
+# 2026-12-26: lon1 reached 100% (802 MB left of 118 GB): openresty error.log
+# 42 GB (OCSP-stapling warnings) and /var/log/nginx/access.log 54 GB. bru1
+# reached 100% too: /var/log/syslog 1.9 GB of Google Ops Agent errors. Cause on
+# all three edges: logrotate.service runs with ProtectSystem=full, so it cannot
+# rename files under /usr/local/openresty/nginx/logs, the run fails, and NOTHING
+# is rotated (syslog included). /var/log/nginx had no rotation rule at all.
+# The logrotate drop-ins next to this script fix the cause; this is the net
+# under it.
+#
+# Every run (cheap):
+#   - delete rotated logs (*.gz, *.N, *.old) older than RETAIN_DAYS
+#   - vacuum the journal to JOURNAL_MAX
+# Only when the disk is at or above THRESHOLD %:
+#   1. run logrotate now
+#   2. for any live log over BIG_MB: keep its last TAIL_MB as .gz in
+#      /var/log/wslproxy-log-tails, then truncate it (writers use O_APPEND, so
+#      nginx/rsyslog carry on writing into the emptied file)
+#   3. apt-get clean
+# Exit 1 (unit fails, shows in `systemctl --failed`) if still >= CRITICAL %.
+#
+# Settings: /etc/default/wslproxy-disk-guard. DRY_RUN=1 prints what it would do.
+set -uo pipefail
+
+THRESHOLD=80
+CRITICAL=90
+BIG_MB=1024
+TAIL_MB=50
+RETAIN_DAYS=14
+JOURNAL_MAX=500M
+LOG_DIRS="/var/log /usr/local/openresty/nginx/logs"
+TAIL_DIR=/var/log/wslproxy-log-tails
+DRY_RUN="${DRY_RUN:-0}"
+# shellcheck disable=SC1091
+[ -r /etc/default/wslproxy-disk-guard ] && . /etc/default/wslproxy-disk-guard
+
+say() { echo "$*"; logger -t wslproxy-disk-guard -- "$*" 2>/dev/null || true; }
+run() { if [ "$DRY_RUN" = 1 ]; then say "DRY RUN: $*"; else "$@"; fi; }
+use_pct() { df -P / | awk 'NR==2 {sub("%","",$5); print $5}'; }
+free_h() { df -h / | awk 'NR==2 {print $4}'; }
+
+start=$(use_pct)
+say "root disk ${start}% used, $(free_h) free"
+
+# --- every run: old rotations, old tails, journal
+for d in $LOG_DIRS "$TAIL_DIR"; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' f; do
+    if [ "$DRY_RUN" = 1 ]; then say "DRY RUN: would remove old rotation $f"; else rm -f -- "$f" && say "removed old rotation $f"; fi
+  done < <(find "$d" -xdev -type f \( -name '*.gz' -o -name '*.[0-9]' -o -name '*.[0-9][0-9]' -o -name '*.old' \) \
+             -mtime +"$RETAIN_DAYS" -print0 2>/dev/null)
+done
+run journalctl --vacuum-size="$JOURNAL_MAX" --vacuum-time="${RETAIN_DAYS}d" >/dev/null 2>&1 || true
+
+if [ "$(use_pct)" -lt "$THRESHOLD" ]; then exit 0; fi
+
+# --- 1. rotate now
+say "disk $(use_pct)% >= ${THRESHOLD}%: running logrotate"
+if ! run logrotate /etc/logrotate.conf; then
+  say "logrotate failed (exit $?): check 'journalctl -u logrotate' and /etc/systemd/system/logrotate.service.d/"
+fi
+
+# --- 2. truncate oversized live logs, keeping a compressed tail
+if [ "$(use_pct)" -ge "$THRESHOLD" ]; then
+  run mkdir -p "$TAIL_DIR"
+  ts=$(date -u +%Y%m%dT%H%MZ)
+  for d in $LOG_DIRS; do
+    [ -d "$d" ] || continue
+    while IFS= read -r -d '' f; do
+      # Never: our own tails, compressed rotations, the journal, or the binary
+      # login records (lastlog is sparse: its apparent size can be huge).
+      case "$f" in "$TAIL_DIR"/*|*.gz|/var/log/journal/*|*lastlog*|*/wtmp*|*/btmp*) continue ;; esac
+      sz=$(stat -c %s "$f")
+      tail_file="$TAIL_DIR/$(echo "${f#/}" | tr / _).$ts.tail.gz"
+      if [ "$DRY_RUN" = 1 ]; then
+        say "DRY RUN: would keep last ${TAIL_MB} MB of $f in $tail_file and truncate it ($((sz / 1048576)) MB)"
+        continue
+      fi
+      tail -c "$((TAIL_MB * 1048576))" -- "$f" | gzip -1 >"$tail_file" || rm -f -- "$tail_file"
+      truncate -s 0 -- "$f"
+      say "truncated $f ($((sz / 1048576)) MB), last ${TAIL_MB} MB kept in $tail_file"
+    done < <(find "$d" -xdev -type f -size +"${BIG_MB}M" -print0 2>/dev/null)
+  done
+fi
+
+# --- 3. package cache
+[ "$(use_pct)" -ge "$THRESHOLD" ] && run apt-get clean
+
+end=$(use_pct)
+say "done: ${start}% -> ${end}% used, $(free_h) free"
+if [ "$end" -ge "$CRITICAL" ]; then
+  say "CRITICAL: still ${end}% used after cleanup; something other than logs is filling /"
+  exit 1
+fi
+exit 0
