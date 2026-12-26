@@ -1,0 +1,98 @@
+name: Edge housekeeping
+
+# Hourly at :47, ten minutes after the hosts' own wslproxy-disk-guard timer
+# (:37). Each job SSHes to one host with a key that can only run
+# /usr/local/sbin/wslproxy-housekeeping (forced command, `restrict`). In `fix`
+# mode that command:
+#   - reruns a failed logrotate (a failed logrotate stopped all rotation and
+#     filled lon1's and bru1's disks on 2026-12-26)
+#   - starts an expected timer that has stopped
+#   - runs the disk guard when / is at 80% or more
+# It never restarts a serving service. A job fails when its host is still
+# degraded, and that failure is the alert. The SRE exporter
+# (diy-tax-return-uk sre-exporter) reads each job's latest result into
+# diytaxreturn_housekeeping_* on the SRE / Reliability dashboard.
+# Runbook: docs/runbooks/edge-housekeeping.md
+
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+    inputs:
+      MODE:
+        description: "check = report only, fix = repair what is safe"
+        type: choice
+        options: [fix, check]
+        default: fix
+
+concurrency:
+  group: edge-housekeeping
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    # The job name carries the host, so the exporter can label per host.
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: lon1, target: root@lon1.pop0.uk }
+          - { name: lon2, target: administrator@85.190.106.189 }
+          - { name: bru1, target: bwalia@bru1.pop0.uk }
+          - { name: cloud001, target: root@72.62.211.28 }
+    steps:
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.HOUSEKEEPING_SSH_KEY }}
+          KNOWN: ${{ secrets.HOUSEKEEPING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] && [ -n "$KNOWN" ] || { echo "::error::HOUSEKEEPING_SSH_KEY / HOUSEKEEPING_KNOWN_HOSTS not set"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/hk && chmod 600 ~/.ssh/hk
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+
+      - name: Housekeeping (${{ inputs.MODE || 'fix' }})
+        env:
+          TARGET: ${{ matrix.target }}
+          HOST: ${{ matrix.name }}
+          MODE: ${{ inputs.MODE || 'fix' }}
+        run: |
+          set -uo pipefail
+          # Host keys are pinned by the same name as the target, so bru1
+          # (GCP Spot, IP may change) is still checked by name after a move.
+          out=$(ssh -i ~/.ssh/hk -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                    -o ConnectTimeout=15 -o ServerAliveInterval=15 "$TARGET" "$MODE" 2>&1); rc=$?
+          echo "$out"
+          status=$(sed -n 's/^status=//p' <<<"$out" | tail -1)
+          {
+            echo "### $HOST: ${status:-unreachable}"
+            echo
+            echo '```'
+            grep -vE '^(host|mode)=' <<<"$out" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          while read -r p; do [ -n "$p" ] && echo "::error title=$HOST::$p"; done < <(sed -n 's/^problem=//p' <<<"$out")
+          while read -r f; do [ -n "$f" ] && echo "::notice title=$HOST::fixed: $f"; done < <(sed -n 's/^fixed=//p' <<<"$out")
+          if [ -z "$status" ]; then echo "::error title=$HOST::unreachable over SSH (rc=$rc)"; exit 1; fi
+          exit "$rc"
+
+  notify:
+    name: Slack on failure
+    needs: host
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$SLACK_WEBHOOK" ] || exit 0
+          jq -nc --arg t "Edge housekeeping: a host is degraded or unreachable. $RUN_URL" '{text:$t}' \
+            | curl -sS -X POST -H 'Content-Type: application/json' -d @- "$SLACK_WEBHOOK" >/dev/null || true
