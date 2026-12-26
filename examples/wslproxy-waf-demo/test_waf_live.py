@@ -25,6 +25,7 @@ import unittest
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote
 
@@ -60,6 +61,36 @@ def encode_path(path: str) -> str:
     return quote(p, safe="/") + "?" + quote(
         q, safe="=&/:%*()[]{}$!,;@'\"<>|^~-._+"
     )
+
+
+POLICY_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..", "..", "data", "waf_policies", "prod", "waf-policy-payments-hard.json",
+)
+
+
+def _staged(rule_id: str, now: Optional[datetime] = None) -> bool:
+    """Is rule_id still staged (alarm only) in payments-hard?
+
+    Mirrors waf_engine.lua staged_active: `true` stages forever, an
+    ISO-8601 `until` stages until that instant (UTC), absent = not staged.
+    """
+    with open(POLICY_PATH, encoding="utf-8") as f:
+        stage = (json.load(f).get("signatures") or {}).get("stage") or []
+    now = now or datetime.now(timezone.utc)
+    for entry in stage if isinstance(stage, list) else []:
+        if isinstance(entry, dict) and entry.get("id") == rule_id:
+            until = entry.get("until", True)
+            if until is True:
+                return True
+            if isinstance(until, str):
+                try:
+                    t = datetime.strptime(until[:19], "%Y-%m-%dT%H:%M:%S")
+                except ValueError:
+                    return True
+                return now < t.replace(tzinfo=timezone.utc)
+            return False
+    return False
 
 
 @dataclass
@@ -189,11 +220,12 @@ CASES: list[Case] = [
          body='{"batch":"noop"}\r\n0\r\n\r\nGET /api/accounts/9999 HTTP/1.1\r\nHost: x\r\n\r\n',
          content_type="text/plain",
          notes="smuggled request line embedded in the body (CWE-444)"),
-    # Staged signature — alarm only until 2026-12-31
+    # Staged signature: alarm only until its `until`, then it blocks.
     Case("open-redirect-staged", "waf-rule-openredirect-001", "GET",
          "/products?redirect=https://evil.example/phish",
-         expect="allow",
-         notes="signature staged in policy until 2026-12-31 — must not hard-block"),
+         expect="allow" if _staged("waf-rule-openredirect-001") else "block",
+         notes="staged in the policy until signatures.stage[].until, "
+               "allowed before it and blocked after"),
     # v2 stages
     Case("v2-filetype", "VIOL_FILETYPE", "GET", "/config.env",
          check_open=False),
