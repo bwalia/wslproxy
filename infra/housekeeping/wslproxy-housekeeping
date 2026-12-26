@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# wslproxy-housekeeping: the ONLY thing the GitHub housekeeping key can run.
+#
+# Installed as a forced command:
+#   command="/usr/local/sbin/wslproxy-housekeeping",restrict ssh-ed25519 ... housekeeping@github
+# so the key gets no shell, no forwarding, no pty: only this. The client's
+# requested command (SSH_ORIGINAL_COMMAND) picks the mode, and anything other
+# than "check" or "fix" is refused.
+#
+#   check  report only
+#   fix    (default) also repair what is safe to repair:
+#          - a failed logrotate.service: reset-failed, run it again
+#          - an expected timer that is not active: start it
+#          - root disk at or over DISK_FIX_PCT: run wslproxy-disk-guard now
+#
+# Output: key=value lines (read by .github/workflows/edge-housekeeping.yml),
+# last line status=ok|fixed|degraded. Exit 0 = ok or fixed, 1 = still degraded.
+#
+# Per host, /etc/default/wslproxy-housekeeping sets:
+#   TIMERS="logrotate.timer wslproxy-disk-guard.timer ..."  must be active
+#   SERVICES="openresty"                                    must be active
+#   DISK_WARN_PCT=85 DISK_FIX_PCT=80
+set -uo pipefail
+
+MODE="${SSH_ORIGINAL_COMMAND:-${1:-fix}}"
+case "$MODE" in check|fix) ;; *) echo "status=refused mode=$MODE"; exit 2 ;; esac
+# Non-root key owners (lon2: administrator, bru1: bwalia) re-run under sudo.
+# sudo drops SSH_ORIGINAL_COMMAND, so the validated mode goes as an argument.
+if [ "$(id -u)" != 0 ]; then exec sudo -n "$0" "$MODE"; fi
+
+TIMERS="logrotate.timer"
+SERVICES=""
+DISK_WARN_PCT=85
+DISK_FIX_PCT=80
+# shellcheck disable=SC1091
+[ -r /etc/default/wslproxy-housekeeping ] && . /etc/default/wslproxy-housekeeping
+
+problems=0; fixed=0
+kv()   { printf '%s=%s\n' "$1" "$2"; }
+prob() { kv problem "$*"; problems=$((problems + 1)); }
+did()  { kv fixed "$*"; fixed=$((fixed + 1)); logger -t wslproxy-housekeeping -- "fixed: $*" 2>/dev/null || true; }
+disk_pct() { df -P / | awk 'NR==2 {sub("%","",$5); print $5}'; }
+
+kv host "$(hostname)"
+kv mode "$MODE"
+kv uptime_s "$(cut -d. -f1 /proc/uptime)"
+
+# --- disk
+pct=$(disk_pct)
+kv disk_used_pct "$pct"
+kv disk_free_bytes "$(df -PB1 / | awk 'NR==2 {print $4}')"
+if [ "$pct" -ge "$DISK_FIX_PCT" ] && [ "$MODE" = fix ] && systemctl cat wslproxy-disk-guard.service >/dev/null 2>&1; then
+  systemctl start wslproxy-disk-guard.service >/dev/null 2>&1
+  new=$(disk_pct); [ "$new" -lt "$pct" ] && did "disk guard ran: ${pct}% -> ${new}%"; pct=$new
+  kv disk_used_pct_after "$pct"
+fi
+[ "$pct" -ge "$DISK_WARN_PCT" ] && prob "root disk ${pct}% used"
+
+# --- logrotate (a failed run stops ALL rotation on the host: 2026-12-26)
+if systemctl cat logrotate.service >/dev/null 2>&1; then
+  r=$(systemctl show -p Result --value logrotate.service)
+  if [ "$r" != success ] && [ "$MODE" = fix ]; then
+    systemctl reset-failed logrotate.service >/dev/null 2>&1
+    if systemctl start logrotate.service >/dev/null 2>&1; then did "logrotate re-run (was $r)"; fi
+    r=$(systemctl show -p Result --value logrotate.service)
+  fi
+  kv logrotate_result "$r"
+  [ "$r" = success ] || prob "logrotate.service result $r: $(journalctl -u logrotate -n 1 -o cat --no-pager 2>/dev/null | cut -c1-160)"
+fi
+
+# --- disk guard's own last run
+if systemctl cat wslproxy-disk-guard.service >/dev/null 2>&1; then
+  r=$(systemctl show -p Result --value wslproxy-disk-guard.service)
+  kv disk_guard_result "$r"
+  kv disk_guard_last "$(systemctl show -p ExecMainExitTimestamp --value wslproxy-disk-guard.service)"
+  [ "$r" = success ] || prob "wslproxy-disk-guard last result $r"
+fi
+
+# --- expected timers
+for t in $TIMERS; do
+  a=$(systemctl is-active "$t" 2>/dev/null)
+  if [ "$a" != active ] && [ "$MODE" = fix ] && systemctl cat "$t" >/dev/null 2>&1; then
+    systemctl start "$t" >/dev/null 2>&1 && did "started $t (was $a)"
+    a=$(systemctl is-active "$t" 2>/dev/null)
+  fi
+  kv "timer_${t%.timer}" "$a"
+  [ "$a" = active ] || prob "$t is $a"
+  # the service behind the timer: its last result
+  svc="${t%.timer}.service"
+  if systemctl cat "$svc" >/dev/null 2>&1; then
+    r=$(systemctl show -p Result --value "$svc")
+    kv "result_${t%.timer}" "$r"
+    [ "$r" = success ] || prob "$svc last result $r"
+  fi
+done
+
+# --- expected services (reported, never restarted from here)
+for s in $SERVICES; do
+  a=$(systemctl is-active "$s" 2>/dev/null)
+  kv "service_${s%.service}" "$a"
+  [ "$a" = active ] || prob "$s is $a"
+done
+
+kv failed_units "$(systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+kv problems "$problems"
+kv fixes "$fixed"
+if [ "$problems" -gt 0 ]; then kv status degraded; exit 1; fi
+if [ "$fixed" -gt 0 ]; then kv status fixed; else kv status ok; fi
+exit 0
