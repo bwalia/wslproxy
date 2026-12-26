@@ -1,0 +1,64 @@
+---
+# Keep the root disk from filling with logs (lon1 and bru1 reached 100% on
+# 2026-12-26). Two parts, both from infra/edge-disk-guard/:
+#   - logrotate drop-ins: let logrotate.service write the openresty log dir
+#     (ProtectSystem=full made it read-only, so every run failed and nothing
+#     on the host rotated) and run it hourly so maxsize bites within the hour.
+#   - wslproxy-disk-guard.timer: hourly net under that, prunes old rotations
+#     and, when / is >= 80%, rotates now and truncates oversized live logs
+#     (keeping a .gz tail). Settings: /etc/default/wslproxy-disk-guard.
+
+- name: Install logrotate drop-ins
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../edge-disk-guard/{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dir }}/wslproxy.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: logrotate.service.conf, dir: logrotate.service.d }
+    - { src: logrotate.timer.conf, dir: logrotate.timer.d }
+  register: disk_guard_dropins
+  tags: [nginx, code, dashboard, servers]
+
+- name: Install wslproxy-disk-guard
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../edge-disk-guard/wslproxy-disk-guard"
+    dest: /usr/local/sbin/wslproxy-disk-guard
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [nginx, code, dashboard, servers]
+
+- name: Install wslproxy-disk-guard service and timer
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../edge-disk-guard/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - wslproxy-disk-guard.service
+    - wslproxy-disk-guard.timer
+  register: disk_guard_units
+  tags: [nginx, code, dashboard, servers]
+
+- name: Enable timers (logrotate hourly, disk guard)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: "{{ disk_guard_dropins is changed or disk_guard_units is changed }}"
+  loop:
+    - logrotate.timer
+    - wslproxy-disk-guard.timer
+  tags: [nginx, code, dashboard, servers]
+
+# A failed logrotate.service stays failed until something clears it; the
+# drop-in only helps the next run. Clear it so the hourly timer's result shows.
+- name: Clear a failed logrotate.service left by the read-only /usr
+  ansible.builtin.command: systemctl reset-failed logrotate.service
+  when: disk_guard_dropins is changed
+  changed_when: true
+  failed_when: false
+  tags: [nginx, code, dashboard, servers]

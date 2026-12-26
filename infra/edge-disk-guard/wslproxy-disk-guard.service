@@ -1,0 +1,10 @@
+[Unit]
+Description=wslproxy disk guard: prune old logs, rotate/truncate oversized ones when / is filling
+Documentation=file:///usr/local/sbin/wslproxy-disk-guard
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wslproxy-disk-guard
+Nice=10
+IOSchedulingClass=idle

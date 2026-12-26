@@ -1,0 +1,115 @@
+name: Edge recover (bru1)
+
+# bru1.pop0.uk is a GCP Spot VM: GCP can stop it at any time and nothing
+# starts it again (2026-12-25 ~22:28 UTC, dark for ~10 h, came back on a new
+# ephemeral IP). Every hour this checks it and, if it is broken, brings it back:
+# start/resume the VM, repoint Cloudflare A records if the IP changed, wait
+# until it serves (healthz + serve checks with x-wsl-pop: bru1), restart
+# openresty or reset the VM if it does not, then check the host over SSH.
+# Logic: scripts/edge-recover/edge-recover.sh. Runbook: docs/runbooks/edge-recover.md.
+#
+# Ring Promoter can dispatch it as well: it sends the standard ENV /
+# DEPLOY_BRANCH / DEPLOY_MODE inputs, which are accepted and ignored.
+# A failed run is the alert (GitHub mails the owner); Slack gets a message
+# whenever a run changed something or failed.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      MODE:
+        description: "check = report only, recover = fix what is broken"
+        type: choice
+        options: [recover, check]
+        default: recover
+      DRY_RUN:
+        description: "Print the changes instead of making them"
+        type: boolean
+        default: false
+      ENV:
+        description: "Ring Promoter target env (ignored)"
+        required: false
+        default: prod
+      DEPLOY_BRANCH:
+        description: "Ring Promoter version (ignored)"
+        required: false
+        default: main
+      DEPLOY_MODE:
+        description: "Ring Promoter deploy mode (ignored)"
+        required: false
+        default: full
+
+concurrency:
+  group: edge-recover-bru1
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    name: Check / recover bru1
+    # GitHub-hosted on purpose: recovery must not depend on any of our own hosts.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_GCP: ${{ secrets.GCP_SA_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/edge-recover
+
+      - name: GCP auth
+        id: gcp
+        if: ${{ env.HAS_GCP == 'true' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        if: ${{ steps.gcp.outcome == 'success' }}
+
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.BRU1_SSH_KEY }}
+          KNOWN: ${{ secrets.BRU1_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEY" ] && [ -n "$KNOWN" ]; then
+            install -d -m 700 ~/.ssh
+            printf '%s\n' "$KEY" > ~/.ssh/bru1 && chmod 600 ~/.ssh/bru1
+            printf '%s\n' "$KNOWN" > ~/.ssh/bru1_known_hosts
+            echo "SSH_KEY_FILE=$HOME/.ssh/bru1" >> "$GITHUB_ENV"
+            echo "SSH_KNOWN_HOSTS=$HOME/.ssh/bru1_known_hosts" >> "$GITHUB_ENV"
+          else
+            echo "::notice::BRU1_SSH_KEY / BRU1_KNOWN_HOSTS not set: host checks and openresty restarts are skipped"
+          fi
+
+      - name: Check and recover
+        id: run
+        env:
+          MODE: ${{ inputs.MODE || 'recover' }}
+          DRY_RUN: ${{ inputs.DRY_RUN || 'false' }}
+          EDGE_HOST: bru1.pop0.uk
+          EDGE_POP: bru1
+          CF_ZONE: pop0.uk
+          GCP_PROJECT: ${{ vars.BRU1_GCP_PROJECT }}
+          GCP_ZONE: ${{ vars.BRU1_GCP_ZONE }}
+          GCP_INSTANCE: ${{ vars.BRU1_GCP_INSTANCE }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.EDGE_RECOVER_CLOUDFLARE_TOKEN }}
+        run: bash scripts/edge-recover/edge-recover.sh
+
+      - name: Slack
+        if: ${{ always() && (failure() || steps.run.outputs.changed == 'true') }}
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          STATUS: ${{ steps.run.outputs.status || 'error' }}
+          ACTIONS: ${{ steps.run.outputs.actions }}
+          PROBLEMS: ${{ steps.run.outputs.problems }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$SLACK_WEBHOOK" ] || exit 0
+          text=$(printf 'bru1 edge recover: *%s*\nChanged: %s\nNeeds attention: %s\n%s' \
+            "$STATUS" "${ACTIONS:-nothing}" "${PROBLEMS:-nothing}" "$RUN_URL")
+          jq -nc --arg t "$text" '{text:$t}' | curl -sS -X POST -H 'Content-Type: application/json' -d @- "$SLACK_WEBHOOK" >/dev/null || true

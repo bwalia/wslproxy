@@ -1,0 +1,9 @@
+[Unit]
+Description=Point edge-sync from= allowlists at the IPs DNS gives the peer edges
+Documentation=file:///usr/local/sbin/wslproxy-peer-allowlist
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wslproxy-peer-allowlist

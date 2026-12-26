@@ -40,7 +40,10 @@
 #                  reload` if the PID file is stale (e.g. right
 #                  after a systemd restart before the master has
 #                  written its pid).
-{{ wslproxy_openresty_log_dir | default('/usr/local/openresty/nginx/logs') }}/*.log {
+# /var/log/nginx: the http block's geo access/error logs (nginx.conf.j2) write
+# here. It had no rotation rule: lon1's access.log reached 54 GB (2026-12-26).
+{{ wslproxy_openresty_log_dir | default('/usr/local/openresty/nginx/logs') }}/*.log
+/var/log/nginx/*.log {
     daily
     rotate 14
     maxsize 500M

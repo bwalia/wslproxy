@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the wslproxy disk guard hourly
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* *:37:00
+RandomizedDelaySec=3min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
