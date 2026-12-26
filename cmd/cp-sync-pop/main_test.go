@@ -172,3 +172,17 @@ func TestDryRunReportsButKeepsFiles(t *testing.T) {
 		t.Fatalf("summary = %+v, exists=%v", sum, exists(p))
 	}
 }
+
+func TestWafPolicyEmptyObjectsBecomeArrays(t *testing.T) {
+	var rec map[string]any
+	raw := `{"id":"p","ipLists":{"deny":{},"allow":["1.2.3.4"]},"signatures":{"disable":{}},"whitelist":{"user_agents":{}},"logging":{},"geo":"x"}`
+	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+		t.Fatal(err)
+	}
+	fixWafPolicyArrays(rec)
+	got, _ := json.Marshal(rec)
+	want := `{"geo":"x","id":"p","ipLists":{"allow":["1.2.3.4"],"deny":[]},"logging":{},"signatures":{"disable":[]},"whitelist":{"user_agents":[]}}`
+	if string(got) != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
