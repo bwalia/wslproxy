@@ -1,7 +1,9 @@
 name: Edge housekeeping
 
-# Hourly at :47, ten minutes after the hosts' own wslproxy-disk-guard timer
-# (:37). Each job SSHes to one host with a key that can only run
+# Started hourly at :52 by cloud001 (wslproxy-housekeeping-dispatch.timer),
+# because GitHub's cron below ran it only every 4-7 h. The cron (:47, ten
+# minutes after the hosts' own wslproxy-disk-guard timer at :37) is the
+# backup; the dispatcher skips when a run started in the last 45 min. Each job SSHes to one host with a key that can only run
 # /usr/local/sbin/wslproxy-housekeeping (forced command, `restrict`). In `fix`
 # mode that command:
 #   - reruns a failed logrotate (a failed logrotate stopped all rotation and
