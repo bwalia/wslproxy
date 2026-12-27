@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Start the edge-housekeeping workflow (bwalia/wslproxy) from cloud001, hourly.
+#
+# Why: GitHub's own `schedule` trigger ran this "hourly" workflow 8 times in
+# 37 hours (2026-12-26/27, gaps of 4-7 h). The hosts' logrotate and disk guard
+# are local timers and never depended on it, but detection and remote fixes
+# did. GitHub's cron stays in the workflow as the backup when cloud001 is down.
+#
+# Skips when a run of the workflow was created in the last SKIP_MINUTES (so a
+# timely GitHub cron run and this one don't double up).
+#
+# Token: /etc/wslproxy-housekeeping/github-token (0600 root). A fine-grained
+# PAT for bwalia/wslproxy only, permission "Actions: Read and write", nothing
+# else. Never printed. No token = warning and exit 0 (not set up yet); any
+# API failure = exit 1, so systemd and the cloud001 housekeeping job see it.
+# Runbook: docs/runbooks/edge-housekeeping.md
+set -euo pipefail
+
+REPO="${REPO:-bwalia/wslproxy}"
+WORKFLOW="${WORKFLOW:-edge-housekeeping.yml}"
+REF="${REF:-main}"
+MODE="${MODE:-fix}"
+SKIP_MINUTES="${SKIP_MINUTES:-45}"
+TOKEN_FILE="${TOKEN_FILE:-/etc/wslproxy-housekeeping/github-token}"
+API="https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}"
+
+log() { echo "wslproxy-housekeeping-dispatch: $*"; }
+
+if [[ ! -s "$TOKEN_FILE" ]]; then
+  log "WARNING: no token at $TOKEN_FILE; not dispatching (see runbook)"
+  exit 0
+fi
+
+# The token goes to curl through a header file, never on a command line.
+hdr=$(mktemp); trap 'rm -f "$hdr"' EXIT; chmod 600 "$hdr"
+printf 'Authorization: Bearer %s\n' "$(tr -d '[:space:]' < "$TOKEN_FILE")" > "$hdr"
+gh_api() {
+  curl -sS --fail-with-body --max-time 30 --retry 3 --retry-delay 10 \
+    -H @"$hdr" -H 'Accept: application/vnd.github+json' \
+    -H 'X-GitHub-Api-Version: 2022-11-28' -H 'User-Agent: wslproxy-housekeeping-dispatch' "$@"
+}
+
+since=$(date -u -d "-${SKIP_MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
+recent=$(gh_api "${API}/runs?per_page=1&created=%3E%3D${since}" \
+  | python3 -c 'import json,sys; r=json.load(sys.stdin).get("workflow_runs",[]); print(" ".join(r[0][k] for k in ("event", "created_at", "status")) if r else "")')
+if [[ -n "$recent" ]]; then
+  log "skip: a run started within ${SKIP_MINUTES} min ($recent)"
+  exit 0
+fi
+
+gh_api -X POST "${API}/dispatches" -d "{\"ref\":\"${REF}\",\"inputs\":{\"MODE\":\"${MODE}\"}}" >/dev/null
+log "dispatched ${WORKFLOW} on ${REF} (MODE=${MODE})"

@@ -1,6 +1,6 @@
 # Edge housekeeping (hourly)
 
-[`.github/workflows/edge-housekeeping.yml`](../../.github/workflows/edge-housekeeping.yml) runs at :47 every hour, with one job per host: **lon1, lon2, bru1, cloud001**. Each job connects over SSH and runs [`infra/housekeeping/wslproxy-housekeeping`](../../infra/housekeeping/wslproxy-housekeeping).
+[`.github/workflows/edge-housekeeping.yml`](../../.github/workflows/edge-housekeeping.yml) is started every hour from **cloud001** (see [Hourly trigger](#hourly-trigger-cloud001)), with GitHub's own cron at :47 as the backup, and has one job per host: **lon1, lon2, bru1, cloud001**. Each job connects over SSH and runs [`infra/housekeeping/wslproxy-housekeeping`](../../infra/housekeeping/wslproxy-housekeeping).
 
 **`check` mode** reports:
 - root disk usage;
@@ -69,3 +69,30 @@ install -m 0755 infra/housekeeping/wslproxy-housekeeping /usr/local/sbin/
 ```
 
 Running it by hand: `sudo wslproxy-housekeeping check`.
+
+## Hourly trigger: cloud001
+
+GitHub's `schedule` trigger is best effort. This "hourly" workflow ran 8 times in 37 hours on 2026-12-26/27, with gaps of 4 to 7 hours. The disks were never at risk, because logrotate and the disk guard are timers on each edge, but noticing a problem and running the remote fixes waited on GitHub.
+
+Since 2026-12-27, `wslproxy-housekeeping-dispatch.timer` on cloud001 starts the workflow at :52 each hour through the GitHub API ([`infra/housekeeping/wslproxy-housekeeping-dispatch`](../../infra/housekeeping/wslproxy-housekeeping-dispatch), with its `.service` and `.timer`).
+
+- It skips when a run was created in the last 45 minutes, so a GitHub cron run that arrives on time and this trigger don't both run.
+- The cron stays in the workflow as the backup for when cloud001 is down.
+- cloud001's own housekeeping job lists the timer in `TIMERS`, so a stopped timer or a failed dispatch shows up as a failed `cloud001` job.
+
+**Token:** `/etc/wslproxy-housekeeping/github-token` (root, 0600). Use a fine-grained personal access token with these settings:
+- repository: `bwalia/wslproxy` only;
+- permission: **Actions: Read and write**, nothing else;
+- expiry: one year.
+
+Create it at GitHub → Settings → Developer settings → Fine-grained tokens. Install it without it touching shell history or the command line: run `ssh root@72.62.211.28 'install -m 600 /dev/stdin /etc/wslproxy-housekeeping/github-token'`, paste the token, then press Enter and Ctrl-D. Check it with `systemctl start wslproxy-housekeeping-dispatch.service; journalctl -u wslproxy-housekeeping-dispatch -n 2`. If the file is missing, the script logs a warning and exits 0. A rejected or expired token exits non-zero, which fails cloud001's housekeeping job.
+
+Install (done by hand on 2026-12-27):
+
+```bash
+install -m 0755 infra/housekeeping/wslproxy-housekeeping-dispatch /usr/local/sbin/
+install -m 0644 infra/housekeeping/wslproxy-housekeeping-dispatch.{service,timer} /etc/systemd/system/
+install -d -m 0700 /etc/wslproxy-housekeeping
+systemctl daemon-reload && systemctl enable --now wslproxy-housekeeping-dispatch.timer
+# and add wslproxy-housekeeping-dispatch.timer to TIMERS in /etc/default/wslproxy-housekeeping
+```

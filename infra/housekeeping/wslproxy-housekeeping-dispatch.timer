@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly start of the wslproxy edge-housekeeping workflow
+
+[Timer]
+# :52, after the workflow's own GitHub cron (:47): when GitHub is on time
+# the run is already there and this one skips.
+OnCalendar=*-*-* *:52:00
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target
