@@ -114,11 +114,6 @@
         "host:int-shop.workstationai.com.au",
         "host:test-shop.workstationai.com.au",
         "host:www.workstation.be",
-        "host:workstation.be",
-        "host:www.workstation.la",
-        "host:workstation.la",
-        "host:int.workstation.la",
-        "host:test.workstation.la",
-        "host:acc.workstation.la"
+        "host:workstation.be"
     ]
 }

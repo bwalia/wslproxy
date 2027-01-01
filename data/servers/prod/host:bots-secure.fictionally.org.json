@@ -32,6 +32,10 @@
         }
     ],
     "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
     "profile_id": "prod",
     "proxy_server_name": "bots-secure.fictionally.org",
     "root": "/var/www/html",

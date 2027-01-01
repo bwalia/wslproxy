@@ -17,6 +17,10 @@
     ],
     "match_cases": {},
     "on_demand_ask_url": "https://management.cloudtyke.dev/_cloudtyke/edge/allow",
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_timeouts": {

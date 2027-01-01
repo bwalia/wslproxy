@@ -1,9 +1,9 @@
 {
     "access_log": "logs/acc-qa.diytaxreturn.co.uk.access.log",
-    "config": "YzJWeWRtVnlJSHNLSUNBZ0lDQWdiR2x6ZEdWdUlEZ3dPd29nSUNBZ0lDQnpaWEoyWlhKZmJtRnRaU0JoWTJNdGNXRXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJPd29nSUNBZ0lDQnliMjkwSUM5MllYSXZkM2QzTDJoMGJXdzdDaUFnSUNBZ0lHbHVaR1Y0SUdsdVpHVjRMbWgwYld3N0NpQWdJQ0FnSUdGalkyVnpjMTlzYjJjZ2JHOW5jeTloWTJNdGNXRXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJMbUZqWTJWemN5NXNiMmM3Q2lBZ0lDQWdJR1Z5Y205eVgyeHZaeUJzYjJkekwyRmpZeTF4WVM1a2FYbDBZWGh5WlhSMWNtNHVZMjh1ZFdzdVpYSnliM0l1Ykc5bk93b2dmUW89",
+    "config": "c2VydmVyIHsKICAgICAgbGlzdGVuIDgwOwogICAgICBzZXJ2ZXJfbmFtZSBhY2MtcWEuZGl5dGF4cmV0dXJuLmNvLnVrOwogICAgICByb290IC92YXIvd3d3L2h0bWw7CiAgICAgIGluZGV4IGluZGV4Lmh0bWw7CiAgICAgIGFjY2Vzc19sb2cgbG9ncy9hY2MtcWEuZGl5dGF4cmV0dXJuLmNvLnVrLmFjY2Vzcy5sb2c7CiAgICAgIGVycm9yX2xvZyBsb2dzL2FjYy1xYS5kaXl0YXhyZXR1cm4uY28udWsuZXJyb3IubG9nOwogfQo=",
     "config_status": true,
     "custom_headers": {},
-    "dns_cname_target": "lon1.pop0.uk",
+    "dns_cname_target": "edge.pop0.uk",
     "dns_record_type": "CNAME",
     "error_log": "logs/acc-qa.diytaxreturn.co.uk.error.log",
     "id": "host:acc-qa.diytaxreturn.co.uk",

@@ -2,7 +2,7 @@
     "access_log": "logs/access.log",
     "cache_bypass_auth": false,
     "cache_enabled": false,
-    "config": "Q25ObGNuWmxjaUI3Q2lBZ0lDQWdJR3hwYzNSbGJpQTRNRHNLSUNBZ0lDQWdjMlZ5ZG1WeVgyNWhiV1VnWVdOakxXNWxZblZzWVdOeUxXMXBjbkp2Y2k1a2FYbDBZWGh5WlhSMWNtNHVZMjh1ZFdzN0NpQWdJQ0FnSUhKdmIzUWdMM1poY2k5M2QzY3ZhSFJ0YkRzS0lDQWdJQ0FnYVc1a1pYZ2dhVzVrWlhndWFIUnRiRHNLSUNBZ0lDQWdZV05qWlhOelgyeHZaeUJzYjJkekwyRmpZeTF1WldKMWJHRmpjaTF0YVhKeWIzSXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJMbUZqWTJWemN5NXNiMmM3Q2lBZ0lDQWdJR1Z5Y205eVgyeHZaeUJzYjJkekwyRmpZeTF1WldKMWJHRmpjaTF0YVhKeWIzSXVaR2w1ZEdGNGNtVjBkWEp1TG1OdkxuVnJMbVZ5Y205eUxteHZaenNLZlFvPQ==",
+    "config": "CnNlcnZlciB7CiAgICAgIGxpc3RlbiA4MDsKICAgICAgc2VydmVyX25hbWUgYWNjLW5lYnVsYWNyLW1pcnJvci5kaXl0YXhyZXR1cm4uY28udWs7CiAgICAgIHJvb3QgL3Zhci93d3cvaHRtbDsKICAgICAgaW5kZXggaW5kZXguaHRtbDsKICAgICAgYWNjZXNzX2xvZyBsb2dzL2FjYy1uZWJ1bGFjci1taXJyb3IuZGl5dGF4cmV0dXJuLmNvLnVrLmFjY2Vzcy5sb2c7CiAgICAgIGVycm9yX2xvZyBsb2dzL2FjYy1uZWJ1bGFjci1taXJyb3IuZGl5dGF4cmV0dXJuLmNvLnVrLmVycm9yLmxvZzsKfQo=",
     "config_status": true,
     "created_at": 1774795395,
     "custom_headers": {},

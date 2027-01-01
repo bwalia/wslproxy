@@ -4,13 +4,13 @@
         "response": {
             "backends": [
                 {
-                    "address": "193.237.176.232:8888",
-                    "label": "k3s1 shared ingress entry (ingressclass traefik-edge); routes by Host to workstation-minio:9000 (S3 API)",
+                    "address": "13.42.188.136:80",
+                    "label": "k3s1 traefik ingress (wslproxy class); routes by Host to diytaxreturn-minio:9000 (S3 API)",
                     "weight": 100
                 }
             ],
             "code": 305,
-            "redirect_uri": "193.237.176.232:8888",
+            "redirect_uri": "13.42.188.136:80",
             "routing": {
                 "mode": "least_conn"
             },

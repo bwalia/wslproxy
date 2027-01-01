@@ -4,22 +4,24 @@
     "id": "93893825-237b-4aad-a3af-4aa27d930b9a",
     "match": {
         "response": {
-            "allow": true,
+            "allow": false,
             "auto_redirect_https": false,
             "backends": {},
             "code": 305,
             "is_consul": false,
-            "message": "",
-            "redirect_uri": "http://www.diytaxreturn.co.uk.s3-website.eu-west-2.amazonaws.com",
+            "redirect_uri": "http://s3.eu-west-2.amazonaws.com",
             "routing": {
                 "mode": "weighted"
             },
             "strip_path": false
         },
         "rules": {
-            "client_ip_key": "equals",
-            "country_key": "equals",
-            "jwt_token_validation": "equals",
+            "amazon_s3_access_key": "AKIARZLEOXGRMB5VBZ7E",
+            "amazon_s3_region": "eu-west-2",
+            "amazon_s3_secret_key": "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",
+            "jwt_token_validation": "amazon_s3_signed_header_validation",
+            "jwt_token_validation_key": "L2luZGV4Lmh0bWw=",
+            "jwt_token_validation_value": "www.diytaxreturn.co.uk",
             "path": "/",
             "path_key": "starts_with"
         }
@@ -28,9 +30,6 @@
     "priority": 1,
     "profile_id": "prod",
     "rules_tags": {},
-    "servers": [
-        "host:diytaxreturn.co.uk",
-        "host:www.diytaxreturn.co.uk"
-    ],
-    "version": 2
+    "servers": {},
+    "version": 1
 }
