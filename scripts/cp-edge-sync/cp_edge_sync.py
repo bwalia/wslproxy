@@ -198,7 +198,9 @@ def apply(target: str, env: str, cp: dict, live: dict, p: dict, level: str, allo
             servers_to_write[rid] = cp["servers"][rid]
     # Every server we write must be listed by each of its rules (merge into the live rule).
     for sid, srv in servers_to_write.items():
-        for rule in srv.get("rules") or []:
+        rules = srv.get("rules") or []
+        # Most servers name their one rule as plain text, not as a list.
+        for rule in [rules] if isinstance(rules, str) else rules:
             base = rules_to_write.get(rule) or live["rules"].get(rule) or cp["rules"].get(rule)
             if base is None:
                 raise RuntimeError(f"{sid} uses rule {rule}, which is neither on CP nor on the edge")
