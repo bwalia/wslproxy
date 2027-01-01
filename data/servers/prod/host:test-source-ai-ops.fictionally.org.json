@@ -1,7 +1,6 @@
 {
     "access_profile": "source-ai-preprod",
-    "config": "V1hwS1YyVlhVblJXYm14S1UwaE9URk5WVGtKYU1HeEVVVmRrYVZJeWVEWmFSV1JYWkZWc1JWb3paRkJsVlVadVUxaHNRMVJYUmxsVWFrSmhWbnBTYmxscVNUQmFNazVJVDFoc2ExRXdSblpWTUZwVFZsWldSR0V3ZEVwUk1FWnVVMVZPUWxveVRYbFdibXhyWWxaYU5WZEVTVEZoUjBwWVZsZGthMUl4V2paYVJVMTRaVzFKZWxadWJGcE5iRll3VjFaa2NtUkhTWHBSYm5CTllsWndkMWRVVGxOalIwbDVUbGRvYVZJelp6RlVSekExWlZad05tTXlaRXBSTURGdVZqRmpOVTFYVG5CUmJYUnBUV3BHYjFsV1l6QmFNa3AwVW01U1lWVlhPVzVUVlU1Q1dqQnNSRkZ1YkdsTmFtdDNVMVZOTlUxc2JGbFRXRnByVFRKUmVsUkVTbTlOUjBwWVpIcGtTbEV3Um5GVFZWWlRaR3hyZWxadVVtRldlbFYzVTFWb1MyUnRTWHBWVjJSaFVqSjROVmRzWkU5TlIwbDZVMnBXUkdGVlJtNVRWVTVDV2pCc1NHSklWbUZTTVZrd1UxVmtjMlJXY0VoV2FsSk5ZbGRuZDFsc1pETk9NR3hFVVZkd1NsSldTbk5YYlRGSFRWZEtTVlZYWkdoV2VsWnlWMnhvYmxveGNIUmlTRTVoVjBVeFRGTlZUa0phTUd4RVVWZGtXbFl3TlhGWGJHaFBaV3huZVdWSVdtRmxWVXA2V1dwS2EyVnJkM2xTYlhCYVRXeGFObGt6YXpGak1rbDVXWHBrU2xFd1JuRlRWVlpIWVd4cmVWWnVjR3BsVlVwNldXcEthbG94Y0hSaVNFNWhWVEJLZWxscVNrOWhSMUpJWWtoYWFWb3lPVzVUVlU1Q1dqQnNSRkZ0ZUdwaWEzQXlXVEozTldNeVNYbFpNbVJwVW5wc2RWa3phelZpUjA1MVUyNWFhbUZVVm5wWmFrcHFUakJzUkZGWGNFcFNWbG8xV1RJd05XVlZiRWhsU0ZwaFpWVktkRmxXWkRSaVJXeElaVWhhV2sxcldYZFpWbU0xWkZWT2JtSXdkRVJoVlVadVdteEdkbE13YkVSUlZEQTk=",
-    "created_at": 1795600516,
+    "config_status": true,
     "id": "host:test-source-ai-ops.fictionally.org",
     "listens": [
         {
@@ -9,6 +8,10 @@
         }
     ],
     "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "rules": [

@@ -23,6 +23,7 @@
     ],
     "locations": {},
     "match_cases": {},
+    "pop_ids": {},
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "rate_limit": {

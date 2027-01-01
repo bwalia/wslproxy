@@ -9,9 +9,13 @@
         }
     ],
     "match_cases": {},
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
     "profile_id": "prod",
     "proxy_server_name": "www.gullycricket.app",
-    "rules": "gullycricket-prod-vps005",
+    "rules": "fishers-prod-default",
     "server_name": "www.gullycricket.app",
     "ssl_auto_renew": true,
     "ssl_email": "admin@gullycricket.app",

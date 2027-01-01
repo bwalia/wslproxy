@@ -21,6 +21,10 @@
             "statement": "wsw-alias-root-ai-workstation-co-uk"
         }
     ],
+    "pop_ids": [
+        "lon1",
+        "pop0"
+    ],
     "profile_id": "prod",
     "proxy_pass": "http://localhost",
     "proxy_server_name": "workstation-website.s3-website.eu-west-2.amazonaws.com",

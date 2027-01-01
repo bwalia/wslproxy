@@ -76,6 +76,7 @@
         "host:live-restocked-proceed.fictionally.org",
         "host:live-restocked-hawkey.fictionally.org",
         "host:pulse.fictionally.org",
-        "host:live-pulse.fictionally.org"
+        "host:live-pulse.fictionally.org",
+        "host:source-ai-ui.fictionally.org"
     ]
 }
